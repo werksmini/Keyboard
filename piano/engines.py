@@ -87,7 +87,7 @@ class NullEngine(BaseEngine):
 class LiveEngine(BaseEngine):
     name = "live"
 
-    def __init__(self, instrument="piano", blocksize: int = 256, device=None):
+    def __init__(self, instrument="piano", blocksize: int = 512, device=None, latency="low"):
         super().__init__(instrument)
         import sounddevice as sd  # imported here so other engines don't need it
 
@@ -96,9 +96,11 @@ class LiveEngine(BaseEngine):
         self.voices: deque[Voice] = deque()
         self.xruns = 0
         self.cpu = 0.0
+        self.callbacks = 0          # how many blocks the sound card has asked for
+        self.peak = 0.0             # loudest sample since last report
         self.stream = sd.OutputStream(
             samplerate=SR, channels=2, dtype="float32", blocksize=blocksize,
-            latency="low", callback=self._callback, device=device,
+            latency=latency, callback=self._callback, device=device,
         )
         self.stream.start()
 
@@ -133,6 +135,8 @@ class LiveEngine(BaseEngine):
         out = soft_clip(mix * MASTER)
         outdata[:, 0] = out
         outdata[:, 1] = out
+        self.callbacks += 1
+        self.peak = max(self.peak, float(np.abs(out).max()))
         self._scope = np.concatenate([self._scope[frames:], out])
         # fraction of the block's time budget we used - shown in the debug HUD
         self.cpu = 0.9 * self.cpu + 0.1 * ((time.perf_counter() - t0) / (frames / SR))
@@ -235,7 +239,8 @@ class SampledEngine(BaseEngine):
 def make_engine(kind: str = "auto", instrument: str = "piano", **kw) -> BaseEngine:
     if kind in ("live", "auto"):
         try:
-            eng = LiveEngine(instrument, **{k: v for k, v in kw.items() if k in ("blocksize", "device")})
+            eng = LiveEngine(instrument, **{k: v for k, v in kw.items()
+                                            if k in ("blocksize", "device", "latency") and v is not None})
             import sounddevice as sd
             dev = sd.query_devices(eng.stream.device)
             print(f"[audio] live engine on '{dev['name']}' "

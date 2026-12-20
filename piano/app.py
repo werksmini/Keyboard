@@ -56,7 +56,8 @@ class Button:
 
 
 class App:
-    def __init__(self, engine="auto", fullscreen=True, instrument="piano", headless=False):
+    def __init__(self, engine="auto", fullscreen=True, instrument="piano", headless=False,
+                 audio=None, audio_debug=False):
         pygame.init()
         flags = pygame.SCALED
         if fullscreen:
@@ -65,7 +66,11 @@ class App:
         pygame.display.set_caption("Keyboard")
         pygame.mouse.set_visible(not fullscreen)
         self.clock = pygame.time.Clock()
-        self.engine = make_engine(engine, instrument)
+        self.engine = make_engine(engine, instrument, **(audio or {}))
+        self.audio_debug = audio_debug
+        self._dbg_at = 0.0
+        self.engine.note_on(72, 0.6)      # start-up chime: if you hear this, audio works
+        self._chime_off = True
         self.instrument = instrument
         self.mode = "play"
         self.base = 60
@@ -429,6 +434,18 @@ class App:
     # ------------------------------------------------------------- update
     def update(self, dt):
         now = self.now
+        if self._chime_off and now > 0.4:
+            self.engine.note_off(72)
+            self._chime_off = False
+        if self.audio_debug and now - self._dbg_at > 2.0:
+            self._dbg_at = now
+            e = self.engine
+            if hasattr(e, "callbacks"):
+                print(f"[audio] blocks {e.callbacks}  peak {e.peak:.2f}  xruns {e.xruns}  "
+                      f"active {e.stream.active}  notes held {sorted(self.pressed)}", flush=True)
+                e.peak = 0.0
+            else:
+                print(f"[audio] engine {e.name}  notes held {sorted(self.pressed)}", flush=True)
         due = [s for s in self.schedule if s[0] <= now]
         self.schedule = [s for s in self.schedule if s[0] > now]
         for _, what, midi in sorted(due):
