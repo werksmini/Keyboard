@@ -18,14 +18,14 @@ scope(n) for the oscilloscope, and close().
 
 from __future__ import annotations
 
-import dataclasses
 import threading
 import time
 from collections import deque
 
 import numpy as np
 
-from .synth import INSTRUMENTS, SR, Voice, render_note, soft_clip
+from .samples import make_voice, resolve
+from .synth import SR, soft_clip
 
 MASTER = 0.32       # headroom: several voices summed, then soft-clipped
 MAX_VOICES = 14
@@ -35,11 +35,16 @@ class BaseEngine:
     name = "base"
 
     def __init__(self, instrument: str = "piano"):
-        self.instrument = INSTRUMENTS[instrument]
         self._scope = np.zeros(4096, dtype=np.float32)
+        self.gain = 1.0
+        self.set_instrument(instrument)
 
     def set_instrument(self, key: str):
-        self.instrument = INSTRUMENTS[key]
+        self.key = key
+        self.instrument = resolve(key)
+
+    def set_volume(self, gain: float):
+        self.gain = gain
 
     def note_on(self, midi: int, velocity: float = 0.9): ...
     def note_off(self, midi: int): ...
@@ -56,14 +61,14 @@ class NullEngine(BaseEngine):
 
     def __init__(self, instrument="piano"):
         super().__init__(instrument)
-        self.voices: dict[int, Voice] = {}
-        self.fading: list[Voice] = []
+        self.voices: dict = {}
+        self.fading: list = []
         self._last = time.perf_counter()
 
     def note_on(self, midi, velocity=0.9):
         if midi in self.voices:
             self.fading.append(self.voices.pop(midi))
-        self.voices[midi] = Voice(self.instrument, midi, velocity)
+        self.voices[midi] = make_voice(self.instrument, midi, velocity)
 
     def note_off(self, midi):
         v = self.voices.pop(midi, None)
@@ -92,15 +97,16 @@ class _Synth:
     """
 
     def __init__(self, instrument, scope, stats):
-        self.instrument = INSTRUMENTS[instrument]
+        self.instrument = resolve(instrument)
+        self.gain = 1.0
         self.lock = threading.Lock()
-        self.held: dict[int, Voice] = {}
-        self.voices: deque[Voice] = deque()
+        self.held: dict = {}
+        self.voices: deque = deque()
         self.scope = scope          # shared with the app: last 4096 samples
         self.stats = stats          # shared with the app: [blocks, xruns, load, peak]
 
     def note_on(self, midi, velocity):
-        v = Voice(self.instrument, midi, velocity)
+        v = make_voice(self.instrument, midi, velocity)
         with self.lock:
             old = self.held.pop(midi, None)
             if old:
@@ -111,8 +117,7 @@ class _Synth:
             # oldest ones (cutting them dead would click).
             sounding = [x for x in self.voices if not x.done]
             for old_v in sounding[: max(0, len(sounding) - MAX_VOICES)]:
-                old_v.inst = dataclasses.replace(old_v.inst, release=0.01)
-                old_v.release()
+                old_v.fast_release()
 
     def note_off(self, midi):
         with self.lock:
@@ -131,7 +136,7 @@ class _Synth:
         mix = np.zeros(frames, np.float32)
         for v in active:
             mix += v.render(frames)
-        out = soft_clip(mix * MASTER)
+        out = soft_clip(mix * MASTER) * self.gain
         outdata[:, 0] = out
         outdata[:, 1] = out
         sc = self.scope
@@ -188,7 +193,9 @@ def _audio_process(conn, scope_buf, stats_buf, instrument, blocksize, device, la
         elif cmd == "off":
             synth.note_off(msg[1])
         elif cmd == "inst":
-            synth.instrument = INSTRUMENTS[msg[1]]
+            synth.instrument = resolve(msg[1])     # loads a sample library if needed
+        elif cmd == "vol":
+            synth.gain = float(msg[1])
         elif cmd == "quit":
             break
     stream.stop()
@@ -200,7 +207,8 @@ class LiveEngine(BaseEngine):
     name = "live"
 
     def __init__(self, instrument="piano", blocksize: int = 1024, device=None, latency="high"):
-        super().__init__(instrument)
+        self.key = instrument
+        self.gain = 1.0
         import multiprocessing as mp
 
         ctx = mp.get_context("spawn")       # a clean new Python, not a copy of this one
@@ -239,8 +247,13 @@ class LiveEngine(BaseEngine):
         self._send("off", midi)
 
     def set_instrument(self, key):
-        super().set_instrument(key)
+        # the audio process loads the sound; the app only needs the name
+        self.key = key
         self._send("inst", key)
+
+    def set_volume(self, gain):
+        self.gain = gain
+        self._send("vol", gain)
 
     def scope(self, n=1024):
         return self._scope_view[-n:].copy()
@@ -269,8 +282,7 @@ class SampledEngine(BaseEngine):
     name = "sampled"
     HOLD = 4.0      # seconds of sound rendered per note
 
-    def __init__(self, instrument="piano", low=48, high=96, buffer=256):
-        super().__init__(instrument)
+    def __init__(self, instrument="piano", low=36, high=96, buffer=256):
         import pygame
 
         self.pg = pygame
@@ -285,12 +297,13 @@ class SampledEngine(BaseEngine):
         self.playing: dict[int, tuple] = {}     # midi -> (channel, array, start)
         self.fading: list[tuple] = []           # (array, start, fade_start, fade_len)
         self._render_lock = threading.Lock()
-        self._ensure(self.instrument.key)
+        super().__init__(instrument)        # renders the first instrument
         # Render the other instruments in the background so switching is instant.
         # ~20 MB of 16-bit audio per instrument, ~120 MB for all six.
         threading.Thread(target=self._prerender_all, daemon=True).start()
 
     def _prerender_all(self):
+        from .synth import INSTRUMENTS
         for key in INSTRUMENTS:
             self._ensure(key)
 
@@ -298,27 +311,29 @@ class SampledEngine(BaseEngine):
         with self._render_lock:
             if key in self.cache:
                 return
-            inst = INSTRUMENTS[key]
+            inst = resolve(key)
             bank = {}
             for m in range(self.low, self.high + 1):
                 # piano/bell/pluck ring out naturally; organ/flute/robot hold steady
-                arr = render_note(inst, m, hold=self.HOLD, tail=0.25, velocity=0.9)
+                v = make_voice(inst, m, 0.9)
+                arr = np.concatenate([v.render(int(self.HOLD * SR)),
+                                      (v.release(), v.render(int(0.25 * SR)))[1]])
                 arr = arr * 0.33      # headroom: pygame sums channels and clamps
                 pcm = (arr * 32767).astype(np.int16)
                 bank[m] = (self.pg.mixer.Sound(buffer=pcm.tobytes()), pcm)
             self.cache[key] = bank
 
     def set_instrument(self, key):
-        super().set_instrument(key)
         self._ensure(key)
+        super().set_instrument(key)
 
     def note_on(self, midi, velocity=0.9):
         midi = max(self.low, min(self.high, midi))
         self.note_off(midi)
-        snd, arr = self.cache[self.instrument.key][midi]
+        snd, arr = self.cache[self.key][midi]
         ch = snd.play()
         if ch is not None:
-            ch.set_volume(velocity / 0.9 if velocity < 0.9 else 1.0)
+            ch.set_volume(min(1.0, velocity / 0.9) * self.gain)
         self.playing[midi] = (ch, arr, time.perf_counter())
 
     def note_off(self, midi):

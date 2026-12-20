@@ -9,7 +9,7 @@ def main():
     p.add_argument("--engine", choices=["auto", "live", "sampled", "null"], default="auto",
                    help="live = real-time synthesis, sampled = pre-rendered notes (default: try live)")
     p.add_argument("--windowed", action="store_true", help="run in a window instead of fullscreen")
-    p.add_argument("--instrument", default="piano")
+    p.add_argument("--instrument", default=None, help="start with this instrument")
     p.add_argument("--device", help="audio output: a number or part of a name from --list-devices")
     p.add_argument("--blocksize", type=int, help="samples per audio block (default 1024)")
     p.add_argument("--latency", help="'low', 'high' (default), or seconds such as 0.05")

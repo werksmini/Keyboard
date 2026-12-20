@@ -15,7 +15,13 @@ A kids' learning piano for the **Raspberry Pi 4** and the **Waveshare 10.4" QLED
 ![Learn mode](docs/learn.png)
 ![Echo mode](docs/echo.png)
 
-There are six instruments, and each one uses a different synthesis technique:
+### Themes
+
+| Bauhaus | Night | Synth |
+|---|---|---|
+| ![](docs/play.png) | ![](docs/play-night.png) | ![](docs/play-synth.png) |
+
+### Six synths, plus your own samples
 
 | Icon | Instrument | Technique |
 |---|---|---|
@@ -25,8 +31,35 @@ There are six instruments, and each one uses a different synthesis technique:
 | ⚫ | Robot | Band-limited square wave (odd harmonics only) |
 | 🟢 | Flute | Soft wavetable with delayed vibrato |
 | 🟠 | Pluck | Karplus-Strong plucked string (a physical model) |
+| 🟣 | Samples | Your own recordings: Decent Samples libraries or WAV files |
 
 See [docs/SYNTHESIS.md](docs/SYNTHESIS.md) for how each technique works and what the Pi can handle.
+
+### Settings
+
+Tap the ⚙ at the top right. Everything you change is saved in `~/.config/keyboard/settings.json`.
+
+- **Look:** theme (Bauhaus, Night, Synth), key labels (ABC, do re mi, or shapes only), key fade (off, taught notes, all keys), fade time, confetti
+- **Sound:** instrument (built-in synths and sample libraries) and volume
+- **Samples:** add and delete sample libraries
+- **About:** show or hide the top bar, plus the grown-up shortcuts
+- **close program** (red, bottom left on every tab): tap twice to quit to the desktop
+
+![Settings](docs/settings-look.png)
+
+### Adding your own sounds
+
+Download a library from decentsamples.com (many are free), then use any of these:
+
+1. **USB stick:** copy the `.dslibrary` file onto a stick and plug it into the Pi. Then go to Settings → Samples → **add**.
+2. **From your computer:** turn on Settings → Samples → **Receive from a computer**. Open the address it shows (for example `http://OLEDPi.local:8080`) in a browser on the same Wi-Fi, and drop the file there. It imports automatically.
+3. **Folder:** copy files into `~/Keyboard/samples/` (over SSH or a file share), then tap **add**.
+
+Supported: Decent Samples `.dslibrary`, `.dsbundle` and `.dspreset` folders, a `.zip` or folder of WAVs (note names like `C4` in file names set the pitch), and single WAVs. WAVs can be 16, 24 or 32-bit, or float.
+
+To keep big libraries small enough for a Pi, the import keeps one recording per note range (the medium-loud velocity layer and the first round-robin), mixes it to mono, and trims long notes to 8 seconds. A multi-gigabyte piano usually ends up as a few tens of MB.
+
+![Samples](docs/settings-samples.png)
 
 ## Hardware
 
@@ -57,12 +90,12 @@ Choose the audio output from the speaker icon in the taskbar (right-click it), o
 | Action | How |
 |---|---|
 | Play notes | Touch the keys, with up to 10 fingers at once |
+| Change octave | ◀ on the lowest C or ▶ on the highest C. The keys sweep sideways to the next octave (C2 to C6) |
 | Swipe | Drag a finger across the keys (a glissando). Every key it crosses plays, even on a fast swipe |
 | Hide / show the top bar | Tap the small tab at the top centre (or press **Tab**). Hiding it makes the keys taller and keeps little hands away from the settings |
 | Echo speed | In **echo**, the ▶ / ▶▶ / ▶▶▶ buttons set how fast the tune is played |
-| Change label | Tap the logo: letters → do re mi → shapes only |
-| Change octave | − / + (C3, C4 or C5) |
-| Quit (grown-ups) | Hold the logo for 3 seconds (show the top bar first), or press **Esc** |
+| Settings | ⚙ at the top right: themes, labels, fade, volume, sample libraries, close program |
+| Quit (grown-ups) | Settings → **close program** (tap twice), hold the logo for 3 seconds, or press **Esc** |
 | Debug overlay | **F3** shows fps, audio CPU load and buffer underruns |
 | Computer keyboard | `a w s e d f t g y h u j k` play like a piano; `z` / `x` change octave |
 
@@ -85,6 +118,10 @@ piano/
   app.py       layout, multi-touch input, play / learn / echo modes, drawing
   theme.py     colours, note shapes, rounded shapes, instrument icons, fonts
   songs.py     songs in a one-line text format: "E4 D4 C4:2 ..."
+  samples.py   sample libraries: Decent Samples / WAV import, SampleVoice playback
+  settings.py  saved preferences
+  settings_ui.py  the settings panel
+  upload_server.py  the "send from a computer" page
   assets/fonts Jost (SIL Open Font License)
 scripts/screenshots.py   renders the UI headlessly into docs/
 tests/                   tuning, levels, timing: python3 -m pytest -q

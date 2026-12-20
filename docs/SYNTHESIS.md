@@ -75,6 +75,14 @@ The averaging is a tiny low-pass filter. On every trip around the loop, the high
 - The averaging filter adds half a sample of delay, which makes high notes noticeably flat. We compute the exact pitch error and resample to correct it.
 - The filter also slowly drains the fundamental of high notes. We compensate so they ring for about the right time.
 
+### Sampling (your own libraries)
+
+Instead of calculating a wave, play back a recording. A sample library is a set of recordings ("zones"), each with a **root note** it was recorded at and a range of keys it covers. To play another key, the recording is read faster or slower:
+
+`speed = 2^((key − root) / 12) × (file rate / 48000)`
+
+One semitone up is 2^(1/12), about 5.9% faster, and an octave up is twice as fast. Stretch a recording too far and it sounds like chipmunks or slow motion, because the body's resonances (formants) move with the pitch. That's why good libraries record every few notes. `samples.py` reads Decent Samples presets (XML that maps WAV files to key and velocity ranges), keeps one zone per key, and reads the recording with linear interpolation between samples. Recordings with loop points loop while the key is held, which works well for organs and pads.
+
 ### Subtractive (not used yet)
 
 Start with a harmonically rich wave (saw or square) and remove harmonics with a resonant low-pass filter. This is the classic Moog/analog sound. Adding a state-variable filter to `Voice` would be a good exercise.

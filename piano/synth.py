@@ -194,7 +194,7 @@ class Voice:
     """One sounding note. Call render(n) repeatedly to get the next n samples."""
 
     __slots__ = ("inst", "midi", "freq", "vel", "sr", "n", "phase", "phase_m",
-                 "released_at", "release_level", "done", "_t1", "_t2", "_ks")
+                 "released_at", "release_level", "done", "_t1", "_t2", "_ks", "rel_tau")
 
     def __init__(self, inst: Instrument, midi: int, velocity: float = 0.9, sr: int = SR):
         self.inst = inst
@@ -208,6 +208,7 @@ class Voice:
         self.released_at: float | None = None
         self.release_level = 0.0
         self.done = False
+        self.rel_tau = inst.release
         bucket = int(round(self.freq))
         self._t1 = wavetable(inst.shape, bucket, sr) if inst.osc == "table" else None
         self._t2 = (wavetable(inst.shape2, bucket, sr)
@@ -226,9 +227,14 @@ class Voice:
         env = self._held_env(t)
         if self.released_at is not None:
             after = t >= self.released_at
-            rel = self.release_level * np.exp(-(t - self.released_at) / self.inst.release)
+            rel = self.release_level * np.exp(-(t - self.released_at) / self.rel_tau)
             env = np.where(after, rel, env)
         return env
+
+    def fast_release(self):
+        """Used by voice stealing: fade out in about 30 ms instead of cutting off."""
+        self.rel_tau = 0.01
+        self.release()
 
     def release(self):
         if self.released_at is None:

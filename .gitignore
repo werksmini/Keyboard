@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .pytest_cache/
 keyboard.log
+# imported sound files (keep the folder, not its contents)
+samples/*
+!samples/README.md
