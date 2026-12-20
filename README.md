@@ -10,7 +10,7 @@ A kids' learning piano for the **Raspberry Pi 4** and the **Waveshare 10.4" QLED
 |---|---|---|
 | **play** | Free play | Two octaves of big keys. Each note has its own colour and shape (C = red circle, D = orange square, E = yellow triangle…), so kids who can't read yet can still match notes. The top panel shows the live waveform and the note's frequency. |
 | **learn** | Following a song | Pick a song. The next key glows and an arrow bounces above it. Tap ▶ to hear the song first. Includes Hot Cross Buns, Mary's Lamb, Twinkle, Ode to Joy, Frère Jacques and Row Your Boat. |
-| **echo** | Ear training | The piano plays a short tune and the child copies it. A correct answer adds one note. Two misses in a row starts over. Tunes use only the pentatonic notes C D E G A, so every phrase sounds nice. |
+| **echo** | Ear training | The piano plays a short tune and the child copies it. A correct answer adds one note. Two misses in a row starts over. Tunes use only the pentatonic notes C D E G A, so every phrase sounds nice. Three playback speeds. |
 
 ![Learn mode](docs/learn.png)
 ![Echo mode](docs/echo.png)
@@ -56,10 +56,13 @@ Choose the audio output from the speaker icon in the taskbar (right-click it), o
 
 | Action | How |
 |---|---|
-| Play notes | Touch the keys. Up to 10 fingers at once; slide a finger for a glissando |
+| Play notes | Touch the keys, with up to 10 fingers at once |
+| Swipe | Drag a finger across the keys (a glissando). Every key it crosses plays, even on a fast swipe |
+| Hide / show the top bar | Tap the small tab at the top centre (or press **Tab**). Hiding it makes the keys taller and keeps little hands away from the settings |
+| Echo speed | In **echo**, the ▶ / ▶▶ / ▶▶▶ buttons set how fast the tune is played |
 | Change label | Tap the logo: letters → do re mi → shapes only |
 | Change octave | − / + (C3, C4 or C5) |
-| Quit (grown-ups) | Hold the logo for 3 seconds, or press **Esc** |
+| Quit (grown-ups) | Hold the logo for 3 seconds (show the top bar first), or press **Esc** |
 | Debug overlay | **F3** shows fps, audio CPU load and buffer underruns |
 | Computer keyboard | `a w s e d f t g y h u j k` play like a piano; `z` / `x` change octave |
 

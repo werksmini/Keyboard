@@ -18,6 +18,7 @@ scope(n) for the oscilloscope, and close().
 
 from __future__ import annotations
 
+import dataclasses
 import threading
 import time
 from collections import deque
@@ -89,7 +90,16 @@ class LiveEngine(BaseEngine):
 
     def __init__(self, instrument="piano", blocksize: int = 1024, device=None, latency="high"):
         super().__init__(instrument)
+        import sys
+
         import sounddevice as sd  # imported here so other engines don't need it
+
+        from .synth import prewarm
+
+        prewarm()
+        # Python lets one thread run at a time and swaps every 5 ms by default.
+        # Swapping more often lets the audio callback get in sooner.
+        sys.setswitchinterval(0.001)
 
         self.lock = threading.Lock()
         self.held: dict[int, Voice] = {}
@@ -112,9 +122,12 @@ class LiveEngine(BaseEngine):
                 old.release()
             self.held[midi] = v
             self.voices.append(v)
-            while len(self.voices) > MAX_VOICES:       # voice stealing: oldest first
-                stolen = self.voices.popleft()
-                stolen.done = True
+            # Voice stealing: if too many notes are sounding, quickly fade the
+            # oldest ones (cutting them dead would click).
+            sounding = [x for x in self.voices if not x.done]
+            for old_v in sounding[: max(0, len(sounding) - MAX_VOICES)]:
+                old_v.inst = dataclasses.replace(old_v.inst, release=0.01)
+                old_v.release()
 
     def note_off(self, midi):
         with self.lock:

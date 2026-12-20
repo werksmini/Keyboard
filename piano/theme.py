@@ -124,6 +124,12 @@ def shape(kind: str, size: int, color, bg=None) -> pygame.Surface:
     return _fast(pygame.transform.smoothscale(surf, (size, size)))
 
 
+@lru_cache(maxsize=2048)
+def rotated(kind: str, size: int, color, angle: int) -> pygame.Surface:
+    """Rotated shape, cached in 15 degree steps (rotating every frame is slow on a Pi)."""
+    return pygame.transform.rotate(shape(kind, size, color), angle)
+
+
 @lru_cache(maxsize=256)
 def rounded(w: int, h: int, color, radius: int, border: int = 0,
             border_color=INK, corners=(1, 1, 1, 1)) -> pygame.Surface:

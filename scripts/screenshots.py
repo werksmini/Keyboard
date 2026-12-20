@@ -59,3 +59,11 @@ app.press(app.echo_phrase[0]); tick(0.05); app.draw()
 pygame.image.save(app.screen, f"{out}/echo.png")
 app.release(app.echo_phrase[0])
 print("saved to", out)
+
+# ECHO speed control + header hidden
+app.do(("echo_speed", 2)); app.toggle_header(); app.draw()
+pygame.image.save(app.screen, f"{out}/echo-hidden-header.png")
+app.do(("mode", "play")) if False else None
+app.toggle_header(); app.set_mode("play"); app.toggle_header()
+app.press(64); tick(0.2); app.draw(); pygame.image.save(app.screen, f"{out}/play-hidden-header.png")
+app.release(64); app.toggle_header()

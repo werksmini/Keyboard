@@ -96,7 +96,7 @@ def read_table(table: np.ndarray, phase: np.ndarray) -> np.ndarray:
 
 # ------------------------------------------------------------ Karplus-Strong
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=256)
 def karplus_strong(freq: float, seconds: float = 3.0, sr: int = SR,
                    seed: int = 7) -> np.ndarray:
     """
@@ -300,3 +300,16 @@ def render_note(inst: Instrument, midi: int, hold: float, tail: float | None = N
 def soft_clip(x: np.ndarray) -> np.ndarray:
     """Gentle saturation so many fingers at once never hard-clip."""
     return np.tanh(x)
+
+
+def prewarm(low: int = 36, high: int = 96) -> None:
+    """
+    Build every wavetable and plucked-string buffer up front.
+
+    Doing this lazily (the first time a note is played) is fine on a laptop,
+    but on a Pi the work can take tens of milliseconds, and while Python is
+    busy with it the audio callback can't run, so the sound drops out.
+    """
+    for inst in INSTRUMENTS.values():
+        for m in range(low, high + 1):
+            Voice(inst, m)

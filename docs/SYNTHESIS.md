@@ -36,6 +36,11 @@ Two limits follow from this:
 | Risk of clicks | some, when the UI is busy | very low |
 | Memory | tiny | about 20 MB per instrument |
 
+Two things in this app keep the callback from being starved:
+
+- **Everything is computed ahead of time.** All wavetables and plucked-string buffers for every note are built at startup (`synth.prewarm()`, a couple of seconds on a Pi). Building them the first time a key was pressed took tens of milliseconds on a Pi and caused dropouts when kids played fast. Now `note_on` takes about a millisecond.
+- **Python switches threads more often.** `sys.setswitchinterval(0.001)` lets the audio thread take over from the drawing code after 1 ms instead of 5.
+
 Commercial instruments write the audio path in C/C++ (or Rust) on its own high-priority thread, with no memory allocation and no locks inside the callback. Porting `Voice.render()` to C is a great next learning step.
 
 ## 3. Ingredient one: oscillators
