@@ -69,6 +69,7 @@ class App:
         self.engine = make_engine(engine, instrument, **(audio or {}))
         self.audio_debug = audio_debug
         self._dbg_at = 0.0
+        self.frame_ms = 0.0
         self.engine.note_on(72, 0.6)      # start-up chime: if you hear this, audio works
         self._chime_off = True
         self.instrument = instrument
@@ -442,7 +443,8 @@ class App:
             e = self.engine
             if hasattr(e, "callbacks"):
                 print(f"[audio] blocks {e.callbacks}  peak {e.peak:.2f}  xruns {e.xruns}  "
-                      f"active {e.stream.active}  notes held {sorted(self.pressed)}", flush=True)
+                      f"synth load {e.cpu * 100:.0f}%  frame {self.frame_ms:.0f} ms  "
+                      f"notes held {sorted(self.pressed)}", flush=True)
                 e.peak = 0.0
             else:
                 print(f"[audio] engine {e.name}  notes held {sorted(self.pressed)}", flush=True)
@@ -762,10 +764,13 @@ class App:
 
     # ------------------------------------------------------------- loop
     def step(self, dt=1 / 60):
+        t = time.perf_counter()
         for e in pygame.event.get():
             self.handle(e)
         self.update(dt)
         self.draw()
+        ms = (time.perf_counter() - t) * 1000
+        self.frame_ms = 0.9 * getattr(self, "frame_ms", ms) + 0.1 * ms
 
     def run(self):
         try:
