@@ -21,7 +21,7 @@ Two limits follow from this:
      soft-clip mix → hand block to PortAudio → ALSA/PipeWire → HDMI → speaker
 ```
 
-**Latency budget.** Each 256-frame block is 5.3 ms of audio. PortAudio and PipeWire usually keep two or three blocks queued, and the touch panel adds its own USB delay. The total from finger to sound is roughly 15–30 ms. That feels instant for a kids' piano. Professional players start to notice delays above about 10 ms.
+**Latency budget.** Each 256-frame block is 5.3 ms. (The app now defaults to 1024-frame blocks, about 21 ms each; see §6 for why.) of audio. PortAudio and PipeWire usually keep two or three blocks queued, and the touch panel adds its own USB delay. The total from finger to sound is roughly 15–30 ms. That feels instant for a kids' piano. Professional players start to notice delays above about 10 ms.
 
 **CPU budget.** We have 5.3 ms to calculate 5.3 ms of sound. `pytest` checks that 12 voices together take well under that. On a cloud x86 core it's about 0.2 ms. A Pi 4's Cortex-A72 is several times slower but still has plenty of headroom. Press **F3** in the app to see the real number on your Pi.
 
@@ -97,7 +97,8 @@ Ten fingers at once means ten voices added together, which can overflow ±1.0 an
 Tips for low latency on the Pi:
 
 - Set the CPU governor to performance: `echo performance | sudo tee /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor`
-- Keep the block size at 256. Go to 128 if F3 shows no xruns, or 512 if it does.
+- The block size defaults to 1024 with PortAudio's "high" latency, about 40 ms in total. On a real Pi 4 with PipeWire, 256 and 512 samples at "low" latency starved the audio: the sound card got roughly 25 gaps a second and played near silence. The synth itself used only about 10% of each block's time budget, so the Pi had plenty of power. The buffer was simply too small for the PipeWire path. Use `--audio-debug` to experiment.
+- For really low latency on a Pi, the usual route is a USB or I²S audio device opened directly through ALSA (`--device hw:...`), skipping the PipeWire layer.
 - PipeWire already gives the audio thread real-time priority.
 
 ## 7. Other synth tools that run on a Pi 4

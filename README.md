@@ -67,6 +67,7 @@ Command line options:
 
 ```
 ./run.sh --engine live      # real-time synthesis (default when sounddevice works)
+./run.sh --audio-debug      # print blocks / xruns / load every 2 s
 ./run.sh --engine sampled   # pre-render every note once, then play samples (most robust)
 ./run.sh --windowed         # run in a window on a desktop for development
 ./run.sh --instrument bell
@@ -99,6 +100,6 @@ It also runs on a Mac or Linux PC: `pip install -r requirements.txt && python3 -
 ## Troubleshooting
 
 - **No sound:** run `./run.sh --windowed` from a terminal and read the `[audio]` lines. Then try `--engine sampled`. Check the output device in the taskbar.
-- **Crackles in live mode:** press F3. If the xrun count keeps rising, use `--engine sampled`, or raise the block size in `engines.py` (256 → 512).
+- **Crackles or silence in live mode:** run `./run.sh --audio-debug` and tap some keys. About 94 blocks every 2 seconds with a steady xrun count is healthy. If xruns keep rising, try `--blocksize 2048`, or switch to `--engine sampled`. The defaults (1024 samples, `--latency high`) were tuned on a Pi 4 with PipeWire. Smaller buffers starved the audio and played silence. To trade safety for less delay, try `--blocksize 512 --latency high`.
 - **Touch doesn't work:** the touch signal goes over the display's **USB-C** cable, so check that it's plugged into one of the Pi's USB ports.
 - **Doesn't start at login:** check `~/.config/autostart/keyboard.desktop`. If your session ignores XDG autostart, add the `run.sh` path to `~/.config/labwc/autostart`.

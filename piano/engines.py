@@ -87,7 +87,7 @@ class NullEngine(BaseEngine):
 class LiveEngine(BaseEngine):
     name = "live"
 
-    def __init__(self, instrument="piano", blocksize: int = 512, device=None, latency="low"):
+    def __init__(self, instrument="piano", blocksize: int = 1024, device=None, latency="high"):
         super().__init__(instrument)
         import sounddevice as sd  # imported here so other engines don't need it
 
