@@ -81,7 +81,7 @@ Command line options:
 ```
 piano/
   synth.py     oscillators, envelopes, the Voice class: all the DSP, about 300 readable lines
-  engines.py   LiveEngine (PortAudio callback), SampledEngine (pygame.mixer), NullEngine
+  engines.py   LiveEngine (synth in its own process + PortAudio callback), SampledEngine (pygame.mixer), NullEngine
   app.py       layout, multi-touch input, play / learn / echo modes, drawing
   theme.py     colours, note shapes, rounded shapes, instrument icons, fonts
   songs.py     songs in a one-line text format: "E4 D4 C4:2 ..."

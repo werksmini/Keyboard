@@ -85,36 +85,21 @@ class NullEngine(BaseEngine):
         return self._scope[-n:]
 
 
-class LiveEngine(BaseEngine):
-    name = "live"
+class _Synth:
+    """
+    The real-time synth: a set of voices mixed inside the sound card callback.
+    Runs inside the audio process (see LiveEngine below).
+    """
 
-    def __init__(self, instrument="piano", blocksize: int = 1024, device=None, latency="high"):
-        super().__init__(instrument)
-        import sys
-
-        import sounddevice as sd  # imported here so other engines don't need it
-
-        from .synth import prewarm
-
-        prewarm()
-        # Python lets one thread run at a time and swaps every 5 ms by default.
-        # Swapping more often lets the audio callback get in sooner.
-        sys.setswitchinterval(0.001)
-
+    def __init__(self, instrument, scope, stats):
+        self.instrument = INSTRUMENTS[instrument]
         self.lock = threading.Lock()
         self.held: dict[int, Voice] = {}
         self.voices: deque[Voice] = deque()
-        self.xruns = 0
-        self.cpu = 0.0
-        self.callbacks = 0          # how many blocks the sound card has asked for
-        self.peak = 0.0             # loudest sample since last report
-        self.stream = sd.OutputStream(
-            samplerate=SR, channels=2, dtype="float32", blocksize=blocksize,
-            latency=latency, callback=self._callback, device=device,
-        )
-        self.stream.start()
+        self.scope = scope          # shared with the app: last 4096 samples
+        self.stats = stats          # shared with the app: [blocks, xruns, load, peak]
 
-    def note_on(self, midi, velocity=0.9):
+    def note_on(self, midi, velocity):
         v = Voice(self.instrument, midi, velocity)
         with self.lock:
             old = self.held.pop(midi, None)
@@ -135,10 +120,11 @@ class LiveEngine(BaseEngine):
             if v:
                 v.release()
 
-    def _callback(self, outdata, frames, time_info, status):
+    def callback(self, outdata, frames, time_info, status):
         t0 = time.perf_counter()
+        st = self.stats
         if status.output_underflow:
-            self.xruns += 1
+            st[1] += 1
         with self.lock:
             active = [v for v in self.voices if not v.done]
             self.voices = deque(active)
@@ -148,15 +134,135 @@ class LiveEngine(BaseEngine):
         out = soft_clip(mix * MASTER)
         outdata[:, 0] = out
         outdata[:, 1] = out
-        self.callbacks += 1
-        self.peak = max(self.peak, float(np.abs(out).max()))
-        self._scope = np.concatenate([self._scope[frames:], out])
-        # fraction of the block's time budget we used - shown in the debug HUD
-        self.cpu = 0.9 * self.cpu + 0.1 * ((time.perf_counter() - t0) / (frames / SR))
+        sc = self.scope
+        if frames >= len(sc):
+            sc[:] = out[-len(sc):]
+        else:
+            sc[:-frames] = sc[frames:]
+            sc[-frames:] = out
+        st[0] += 1
+        st[3] = max(st[3], float(np.abs(out).max()))
+        # fraction of the block's time budget we used - shown with --audio-debug
+        st[2] = 0.9 * st[2] + 0.1 * ((time.perf_counter() - t0) / (frames / SR))
+
+
+def _audio_process(conn, scope_buf, stats_buf, instrument, blocksize, device, latency):
+    """
+    Entry point of the separate audio process.
+
+    Why a separate process? Python runs one thread at a time per process. With
+    the synth in a thread next to the drawing code, every small NumPy step in
+    the audio callback had to wait for the drawing thread to hand Python back.
+    On a Pi those waits added up to more than a whole audio block, so the sound
+    dropped out. A second process has its own Python, so drawing never blocks it.
+    """
+    import sys
+
+    import sounddevice as sd
+
+    from .synth import prewarm
+
+    sys.setswitchinterval(0.001)
+    scope = np.frombuffer(scope_buf, dtype=np.float32)
+    stats = np.frombuffer(stats_buf, dtype=np.float64)
+    prewarm()
+    synth = _Synth(instrument, scope, stats)
+    try:
+        stream = sd.OutputStream(samplerate=SR, channels=2, dtype="float32",
+                                 blocksize=blocksize, latency=latency,
+                                 callback=synth.callback, device=device)
+        stream.start()
+        name = sd.query_devices(stream.device)["name"]
+    except Exception as e:
+        conn.send(("error", f"{type(e).__name__}: {e}"))
+        return
+    conn.send(("ready", name, stream.latency))
+    while True:
+        try:
+            msg = conn.recv()        # sleeps (without holding Python) until a message
+        except (EOFError, OSError):  # the app went away
+            break
+        cmd = msg[0]
+        if cmd == "on":
+            synth.note_on(msg[1], msg[2])
+        elif cmd == "off":
+            synth.note_off(msg[1])
+        elif cmd == "inst":
+            synth.instrument = INSTRUMENTS[msg[1]]
+        elif cmd == "quit":
+            break
+    stream.stop()
+    stream.close()
+
+
+class LiveEngine(BaseEngine):
+    """Real-time synthesis in a separate process; the app sends it note messages."""
+    name = "live"
+
+    def __init__(self, instrument="piano", blocksize: int = 1024, device=None, latency="high"):
+        super().__init__(instrument)
+        import multiprocessing as mp
+
+        ctx = mp.get_context("spawn")       # a clean new Python, not a copy of this one
+        self._scope_buf = ctx.RawArray("f", 4096)
+        self._stats_buf = ctx.RawArray("d", 4)
+        self._scope_view = np.frombuffer(self._scope_buf, dtype=np.float32)
+        self._stats = np.frombuffer(self._stats_buf, dtype=np.float64)
+        self.conn, child = ctx.Pipe()
+        self.proc = ctx.Process(target=_audio_process, daemon=True, name="keyboard-audio",
+                                args=(child, self._scope_buf, self._stats_buf, instrument,
+                                      blocksize, device, latency))
+        self.proc.start()
+        child.close()
+        if not self.conn.poll(30):
+            self.proc.terminate()
+            raise RuntimeError("audio process did not start within 30 s")
+        try:
+            msg = self.conn.recv()
+        except EOFError:
+            raise RuntimeError("audio process exited during start-up") from None
+        if msg[0] == "error":
+            self.proc.join(1)
+            raise RuntimeError(msg[1])
+        _, self.device_name, self.latency = msg
+
+    def _send(self, *msg):
+        try:
+            self.conn.send(msg)
+        except (BrokenPipeError, OSError):
+            pass
+
+    def note_on(self, midi, velocity=0.9):
+        self._send("on", midi, velocity)
+
+    def note_off(self, midi):
+        self._send("off", midi)
+
+    def set_instrument(self, key):
+        super().set_instrument(key)
+        self._send("inst", key)
+
+    def scope(self, n=1024):
+        return self._scope_view[-n:].copy()
+
+    # stats for --audio-debug and the F3 overlay
+    callbacks = property(lambda self: int(self._stats[0]))
+    xruns = property(lambda self: int(self._stats[1]))
+    cpu = property(lambda self: float(self._stats[2]))
+
+    @property
+    def peak(self):
+        return float(self._stats[3])
+
+    @peak.setter
+    def peak(self, value):
+        self._stats[3] = value
 
     def close(self):
-        self.stream.stop()
-        self.stream.close()
+        self._send("quit")
+        self.proc.join(2)
+        if self.proc.is_alive():
+            self.proc.terminate()
 
 
 class SampledEngine(BaseEngine):
@@ -254,10 +360,8 @@ def make_engine(kind: str = "auto", instrument: str = "piano", **kw) -> BaseEngi
         try:
             eng = LiveEngine(instrument, **{k: v for k, v in kw.items()
                                             if k in ("blocksize", "device", "latency") and v is not None})
-            import sounddevice as sd
-            dev = sd.query_devices(eng.stream.device)
-            print(f"[audio] live engine on '{dev['name']}' "
-                  f"(latency {eng.stream.latency * 1000:.0f} ms)", flush=True)
+            print(f"[audio] live engine (own process) on '{eng.device_name}' "
+                  f"(latency {eng.latency * 1000:.0f} ms)", flush=True)
             return eng
         except Exception as e:  # no PortAudio, no device, etc.
             if kind == "live":

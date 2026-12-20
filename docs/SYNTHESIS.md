@@ -27,21 +27,23 @@ Two limits follow from this:
 
 **Why NumPy and blocks?** Python is too slow to loop over 48,000 samples a second per voice. NumPy does each block's maths in C, all at once: `sin(phase + arange(256) * inc)`. Rendering in blocks is how every software synth works.
 
-**The Python catch.** Python's GIL means the audio callback and the UI drawing take turns. A long UI frame (loading, a burst of particles) can delay the callback and cause a click. That's why there are two engines:
+**The Python catch, and the fix.** Inside one process, Python runs only one thread at a time (the GIL). The first version ran the synth in a thread next to the drawing code. The synth makes hundreds of small NumPy calls per block, and after each one it had to wait for the drawing thread to hand Python back. On a real Pi 4, playing fast pushed the callback's time from about 3 ms to over 40 ms, past its 21 ms deadline. The result was 20–50 dropouts in a few seconds. A test on a PC reproduced it: with a busy main thread, the old engine delivered only 5 of 187 blocks.
 
-| | LiveEngine | SampledEngine |
+The fix is to run the synth in **its own process** (`engines.LiveEngine` → `_audio_process`). A second process has its own Python, so drawing can't block it. The app sends tiny `("on", 60, 0.85)` messages through a pipe. The audio process writes the last 4096 samples into shared memory, which the app reads to draw the oscilloscope. In the same stress test the new engine missed no blocks at all.
+
+| | LiveEngine (own process) | SampledEngine |
 |---|---|---|
 | When sound is calculated | every block, live | once at startup |
 | Can change while playing | yes (vibrato, filters, knobs) | no |
-| Risk of clicks | some, when the UI is busy | very low |
-| Memory | tiny | about 20 MB per instrument |
+| Risk of dropouts | very low | very low |
+| Memory | small | about 20 MB per instrument |
 
 Two things in this app keep the callback from being starved:
 
 - **Everything is computed ahead of time.** All wavetables and plucked-string buffers for every note are built at startup (`synth.prewarm()`, a couple of seconds on a Pi). Building them the first time a key was pressed took tens of milliseconds on a Pi and caused dropouts when kids played fast. Now `note_on` takes about a millisecond.
-- **Python switches threads more often.** `sys.setswitchinterval(0.001)` lets the audio thread take over from the drawing code after 1 ms instead of 5.
+- **The audio process stays idle** except for the callback, and it sleeps on the pipe between messages, so the callback always gets Python straight away.
 
-Commercial instruments write the audio path in C/C++ (or Rust) on its own high-priority thread, with no memory allocation and no locks inside the callback. Porting `Voice.render()` to C is a great next learning step.
+Commercial instruments go one step further and write the audio path in C/C++ (or Rust) on its own high-priority thread, with no memory allocation and no locks inside the callback. Porting `Voice.render()` to C is a great next learning step.
 
 ## 3. Ingredient one: oscillators
 
