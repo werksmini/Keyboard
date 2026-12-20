@@ -473,6 +473,12 @@ class App:
         {"play": self.draw_play, "learn": self.draw_learn, "echo": self.draw_echo}[self.mode](s)
         self.draw_keys(s)
         self.draw_particles(s)
+        if self.engine.name == "null":      # make a silent fallback obvious
+            t = T.text("no sound — see keyboard.log", 22, T.PAPER, 700)
+            r = pygame.Rect(0, 0, t.get_width() + 32, 36)
+            r.midbottom = (T.W // 2, T.H - 4)
+            s.blit(T.rounded(r.w, r.h, T.RED, 18), r)
+            s.blit(t, t.get_rect(center=r.center))
         if self.show_hud:
             self.draw_hud(s)
 

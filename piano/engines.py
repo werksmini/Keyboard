@@ -151,8 +151,10 @@ class SampledEngine(BaseEngine):
         import pygame
 
         self.pg = pygame
-        if not pygame.mixer.get_init():
-            pygame.mixer.pre_init(SR, -16, 1, buffer)
+        # pygame.init() may already have opened the mixer at 44.1 kHz stereo,
+        # which would play our 48 kHz mono samples at the wrong pitch. Reopen it.
+        if pygame.mixer.get_init() != (SR, -16, 1):
+            pygame.mixer.quit()
             pygame.mixer.init(SR, -16, 1, buffer)
         pygame.mixer.set_num_channels(32)
         self.low, self.high = low, high
@@ -233,16 +235,23 @@ class SampledEngine(BaseEngine):
 def make_engine(kind: str = "auto", instrument: str = "piano", **kw) -> BaseEngine:
     if kind in ("live", "auto"):
         try:
-            return LiveEngine(instrument, **{k: v for k, v in kw.items() if k in ("blocksize", "device")})
+            eng = LiveEngine(instrument, **{k: v for k, v in kw.items() if k in ("blocksize", "device")})
+            import sounddevice as sd
+            dev = sd.query_devices(eng.stream.device)
+            print(f"[audio] live engine on '{dev['name']}' "
+                  f"(latency {eng.stream.latency * 1000:.0f} ms)", flush=True)
+            return eng
         except Exception as e:  # no PortAudio, no device, etc.
             if kind == "live":
                 raise
-            print(f"[audio] live engine unavailable ({e}); using sampled engine")
+            print(f"[audio] live engine unavailable ({e}); trying sampled engine", flush=True)
     if kind in ("sampled", "auto"):
         try:
-            return SampledEngine(instrument)
+            eng = SampledEngine(instrument)
+            print(f"[audio] sampled engine, mixer {eng.pg.mixer.get_init()}", flush=True)
+            return eng
         except Exception as e:
             if kind == "sampled":
                 raise
-            print(f"[audio] sampled engine unavailable ({e}); running silent")
+            print(f"[audio] sampled engine unavailable ({e}); running SILENT", flush=True)
     return NullEngine(instrument)
