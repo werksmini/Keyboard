@@ -128,7 +128,10 @@ class SettingsPanel:
         else:
             s.blit(T.button(rect.w, rect.h, active, radius), rect)
             fg = T.ON_FG if active else T.OFF_FG
-        t = T.text(T.label(label), size, fg, 700)
+        text = T.label(label)
+        while size > 14 and T.font(size, 700).size(text)[0] > rect.w - 28:
+            size -= 1                    # shrink long labels (e.g. upper-case themes) to fit
+        t = T.text(text, size, fg, 700)
         s.blit(t, t.get_rect(center=(rect.centerx, rect.centery - 1)))
         self._hit(rect, action)
 

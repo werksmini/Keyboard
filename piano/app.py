@@ -162,6 +162,7 @@ class App:
         self.upload_error = ""
 
         self.panel = SettingsPanel(self)
+        self.lib_menu = False                    # the sample-library dropdown
         self._layout()
         self._build_header()
         if self.settings["receive"]:
@@ -200,7 +201,8 @@ class App:
             x += 156
         x = 890
         for key in list(INSTRUMENTS) + ["slot"]:
-            self.buttons.append(Button((x, y + 6, 64, 64), ("inst", key), "icon"))
+            w = 64 if key != "slot" else 100      # the sample slot has a ▾ for its menu
+            self.buttons.append(Button((x, y + 6, w, 64), ("inst", key), "icon"))
             x += 74
         self.buttons.append(Button((T.W - 80, y + 8, 60, 60), ("settings", None), "gear"))
 
@@ -528,6 +530,10 @@ class App:
             self.pointers[pid] = "panel"
             self.panel.tap(pos)
             return
+        if self.lib_menu:
+            self.pointers[pid] = "menu"
+            self._menu_tap(pos)
+            return
         if self.handle_rect.collidepoint(pos):
             self.pointers[pid] = "handle"
             self.toggle_header()
@@ -585,11 +591,10 @@ class App:
             self.set_mode(val)
         elif kind == "inst":
             if val == "slot":
-                lib = self.library_slot()
-                if lib:
-                    self.select_instrument(lib)
+                self.release_all()
+                if samples.list_libraries():
+                    self.lib_menu = not self.lib_menu
                 else:
-                    self.release_all()
                     self.panel.show("samples")
             else:
                 self.select_instrument(val)
@@ -738,6 +743,8 @@ class App:
             r.midbottom = (T.W // 2, T.H - 4)
             s.blit(T.rounded(r.w, r.h, T.RED, 18), r)
             s.blit(t, t.get_rect(center=r.center))
+        if self.lib_menu:
+            self.draw_lib_menu(s)
         if self.panel.open:
             self.panel.draw(s)
         if self.show_hud:
@@ -774,9 +781,61 @@ class App:
                 s.blit(label, (b.rect.x + 56, b.rect.centery - label.get_height() // 2 - 2))
             elif kind == "inst":
                 key = val if val != "slot" else (slot or "add")
-                s.blit(T.instrument_icon(key, 64, self.instrument == key), b.rect)
+                s.blit(T.instrument_icon(key, 64, self.instrument == key), b.rect.topleft)
+                if val == "slot" and slot:
+                    caret = T.shape("triangle", 18, T.INK if not self.lib_menu else T.VIOLET)
+                    caret = pygame.transform.rotate(caret, 180 if not self.lib_menu else 0)
+                    s.blit(caret, caret.get_rect(center=(b.rect.right - 16, b.rect.centery)))
             elif kind == "settings":
                 s.blit(T.shape("gear", 56, T.INK), b.rect.move(2, 2))
+
+    # ------------------------------------------------------------- library menu
+    MENU_ROW = 64
+
+    def _menu_rows(self):
+        """(rect, action, label, key) for each row of the sample-library dropdown."""
+        slot = next(b for b in self.buttons if b.action == ("inst", "slot"))
+        libs = samples.list_libraries()[:7]
+        w = 400
+        x = min(slot.rect.right, T.W - 16) - w
+        y = slot.rect.bottom + 10
+        rows = []
+        for lib in libs:
+            rows.append((pygame.Rect(x, y, w, self.MENU_ROW), ("use", lib["key"]), lib["name"], lib["key"]))
+            y += self.MENU_ROW
+        rows.append((pygame.Rect(x, y, w, self.MENU_ROW), ("more", None), "add more sounds…", "add"))
+        return rows
+
+    def _menu_tap(self, pos):
+        for rect, action, _, _ in self._menu_rows():
+            if rect.collidepoint(pos):
+                if action[0] == "use":
+                    self.select_instrument(action[1])
+                else:
+                    self.panel.show("samples")
+                break
+        self.lib_menu = False          # any tap closes the menu (outside = cancel)
+
+    def draw_lib_menu(self, s):
+        rows = self._menu_rows()
+        box = rows[0][0].unionall([r for r, *_ in rows]).inflate(16, 16)
+        s.blit(T.rounded(box.w, box.h, T.PAPER, T.R(22), 3 if T.OFF_BORDER else 0, T.INK), box)
+        for rect, action, label, key in rows:
+            active = action[0] == "use" and self.instrument == key
+            r = rect.inflate(-4, -6)
+            if active:
+                s.blit(T.rounded(r.w, r.h, T.ON_BG, T.R(18)), r)
+            fg = T.ON_FG if active else T.INK
+            icon_key = key if action[0] == "use" else "add"
+            s.blit(T.instrument_icon(icon_key, 44, True), (r.x + 10, r.centery - 22))
+            name = label
+            f = T.font(24, 700)
+            if f.size(name)[0] > r.w - 90:
+                while name and f.size(name + "…")[0] > r.w - 90:
+                    name = name[:-1]
+                name += "…"
+            t = T.text(name, 24, fg if action[0] == "use" else T.SOFT_INK, 700)
+            s.blit(t, (r.x + 68, r.centery - t.get_height() // 2 - 1))
 
     def _scope(self, s, rect, color, width=4):
         data = self.engine.scope(2048)

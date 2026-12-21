@@ -94,6 +94,7 @@ Choose the audio output from the speaker icon in the taskbar (right-click it), o
 | Swipe | Drag a finger across the keys (a glissando). Every key it crosses plays, even on a fast swipe |
 | Hide / show the top bar | Tap the small tab at the top centre (or press **Tab**). Hiding it makes the keys taller and keeps little hands away from the settings |
 | Echo speed | In **echo**, the ▶ / ▶▶ / ▶▶▶ buttons set how fast the tune is played |
+| Sample libraries | Tap the purple 7th sound button (with ▾) to pick from your imported libraries, or choose **add more sounds…** |
 | Settings | ⚙ at the top right: themes, labels, fade, volume, sample libraries, close program |
 | Quit (grown-ups) | Settings → **close program** (tap twice), hold the logo for 3 seconds, or press **Esc** |
 | Debug overlay | **F3** shows fps, audio CPU load and buffer underruns |
