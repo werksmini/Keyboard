@@ -99,20 +99,24 @@ _DEFAULT_PARAM = {"organ": (1.0, 1.0, 1.0)}
 
 def _current(inst: Instrument, knob: Knob) -> float:
     if knob.field.startswith("param."):
-        p = inst.param if inst.param is not None else _DEFAULT_PARAM[inst.key]
+        p = inst.param if inst.param is not None else _DEFAULT_PARAM.get(inst.key, (1.0, 1.0, 1.0))
         return p[int(knob.field.split(".")[1])]
     return getattr(inst, knob.field)
 
 
 def defaults(key: str) -> dict[str, float]:
     """Knob positions that reproduce the instrument exactly as designed."""
-    inst = INSTRUMENTS[key]
-    return {k.id: k.position(_current(inst, k)) for k in KNOBS.get(key, [])}
+    return defaults_for(INSTRUMENTS[key], KNOBS.get(key, []))
 
 
-def apply(inst, values: dict | None):
+def defaults_for(inst: Instrument, knobs: list[Knob]) -> dict[str, float]:
+    return {k.id: k.position(_current(inst, k)) for k in knobs}
+
+
+def apply(inst, values: dict | None, knobs: list[Knob] | None = None):
     """A copy of `inst` with the knob positions applied (other sounds pass through)."""
-    knobs = KNOBS.get(getattr(inst, "key", ""), [])
+    if knobs is None:
+        knobs = KNOBS.get(getattr(inst, "key", ""), [])
     if not values or not knobs or not isinstance(inst, Instrument):
         return inst
     changes: dict = {}

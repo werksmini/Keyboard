@@ -7,3 +7,4 @@ keyboard.log
 samples/*
 !samples/README.md
 steps.log
+studio.log

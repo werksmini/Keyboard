@@ -77,6 +77,12 @@ To keep big libraries small enough for a Pi, the import keeps one recording per 
 
 ![Samples](docs/settings-samples.png)
 
+## Also in this repo: Studio, for ambient music
+
+![Studio](docs/studio.png)
+
+**Studio** (`./run-studio.sh`) is a dark, minimal workspace: a touchscreen keyboard playing synths (including Pad and Glass) or your sample libraries, through a chain of pedals you can reorder (filter, a MOOD-style granular **cloud** with freeze, tape delay, freezable reverb), into a 4-layer looper, recorded to WAV. See [docs/STUDIO.md](docs/STUDIO.md).
+
 ## Also in this repo: Steps, a step sequencer
 
 ![Steps](docs/steps.png)
@@ -107,7 +113,7 @@ Installer options (you can re-run it any time):
 
 ```bash
 ./install.sh --no-autostart   # don't start at login (and turn it off if it was on)
-./install.sh --desktop        # also put Keyboard and Steps icons on the desktop
+./install.sh --desktop        # also put Keyboard, Steps and Studio icons on the desktop
 ```
 
 Choose the audio output from the speaker icon in the taskbar (right-click it), or with `sudo raspi-config` → System Options → Audio.
@@ -155,6 +161,7 @@ piano/
   upload_server.py  the "send from a computer" page
   assets/fonts Jost (SIL Open Font License)
 steps/                   the Steps sequencer (see docs/STEPS.md)
+studio/                  the Studio ambient workspace (see docs/STUDIO.md)
 companion/index.html     sequencer school, the browser companion
 scripts/screenshots.py   renders the UI headlessly into docs/
 tests/                   tuning, levels, timing: python3 -m pytest -q
