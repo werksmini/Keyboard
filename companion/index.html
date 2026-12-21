@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>steps · sequencer school</title>
+<meta name="claude:search" content="An interactive course that teaches how step sequencers and drum machines work, in ten short hands-on lessons. Each lesson has a playable 16-step grid with kick, snare, hi-hat, clap, bass and lead rows and a goal that ticks green when you get it right. Bright Bauhaus-style colours and shapes, like a simplified pocket operator or beat maker.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/500.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/700.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/800.css">
@@ -580,6 +581,7 @@ function buildExport(x){
   sync(); const prev = grid.cfg.onChange; grid.cfg.onChange = (g) => { prev(g); if(document.activeElement !== ta) sync(); };
   x.querySelector("#copy").onclick = async (e) => { sync(); try { await navigator.clipboard.writeText(ta.value); e.target.textContent = "copied ✓"; } catch(_) { ta.select(); e.target.textContent = "press ⌘C / Ctrl+C"; } };
   x.querySelector("#load").onclick = () => { grid.p = parsePattern(ta.value); grid.syncControls(); grid.changed(); };
+  if(window.top !== window) x.querySelector("#dl").hidden = true;   // embedded pages can't start downloads
   x.querySelector("#dl").onclick = () => { const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([patternText(grid.p)], {type:"text/plain"}));
     a.download = (grid.p.title || "my-beat").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".txt"; a.click(); };
