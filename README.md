@@ -35,12 +35,28 @@ A kids' learning piano for the **Raspberry Pi 4** and the **Waveshare 10.4" QLED
 
 See [docs/SYNTHESIS.md](docs/SYNTHESIS.md) for how each technique works and what the Pi can handle.
 
+### Knobs
+
+Every synth has 3–4 knobs on the play screen, beside the waveform, and each one changes part of the instrument's recipe. Drag a knob up or to the right to turn it up, and double-tap it to put it back.
+
+| Instrument | Knobs |
+|---|---|
+| Piano | bright (tone) · ring (decay) · soft start (attack) · sparkle (how fast it turns mellow) |
+| Organ | deep · middle · top (drawbars 1+2, 3+4, 6+8) · wobble (vibrato) |
+| Bell | metal (FM ratio) · shimmer (FM index) · ring (decay) · strike (index decay) |
+| Robot | squeeze (pulse width) · bright (tone) · warble (vibrato) · hold (sustain) |
+| Flute | breath (attack) · wobble · wobble speed · bright |
+| Pluck | bright (pick softness) · ring (string damping) · let go (release) |
+
+Settings → **Knobs** shows or hides each instrument's knobs, and **reset** puts all of an instrument's knobs back to how it was designed. Knob positions are saved. With every knob at its starting position each instrument sounds exactly as before. A test checks this.
+
 ### Settings
 
 Tap the ⚙ at the top right. Everything you change is saved in `~/.config/keyboard/settings.json`.
 
 - **Look:** theme (Bauhaus, Night, Synth), key labels (ABC, do re mi, or shapes only), key fade (off, taught notes, all keys), fade time, confetti
 - **Sound:** instrument (built-in synths and sample libraries) and volume
+- **Knobs:** show or hide each instrument's knobs, and reset them
 - **Samples:** add and delete sample libraries
 - **About:** show or hide the top bar, plus the grown-up shortcuts
 - **close program** (red, bottom left on every tab): tap twice to quit to the desktop
@@ -128,6 +144,7 @@ Command line options:
 ```
 piano/
   synth.py     oscillators, envelopes, the Voice class: all the DSP, about 300 readable lines
+  mods.py      the knobs: what each one changes in an instrument's recipe
   engines.py   LiveEngine (synth in its own process + PortAudio callback), SampledEngine (pygame.mixer), NullEngine
   app.py       layout, multi-touch input, play / learn / echo modes, drawing
   theme.py     colours, note shapes, rounded shapes, instrument icons, fonts

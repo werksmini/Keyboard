@@ -53,7 +53,7 @@ for theme in ("bauhaus", "night", "synth"):
     app.press(app.echo_phrase[0]); tick(0.05); app.release(app.echo_phrase[0])
 app.apply_setting("theme", "bauhaus")
 app.set_mode("play")
-for tab in ("look", "sound", "samples", "about"):
+for tab in ("look", "sound", "knobs", "samples", "about"):
     app.panel.show(tab)
     shot(f"settings-{tab}")
 app.panel.open = False

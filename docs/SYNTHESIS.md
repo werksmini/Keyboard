@@ -87,6 +87,10 @@ One semitone up is 2^(1/12), about 5.9% faster, and an octave up is twice as fas
 
 Start with a harmonically rich wave (saw or square) and remove harmonics with a resonant low-pass filter. This is the classic Moog/analog sound. Adding a state-variable filter to `Voice` would be a good exercise.
 
+### Knobs: changing the recipe while you play
+
+Each knob (`piano/mods.py`) is a number from 0 to 1 mapped onto one setting of an instrument's recipe. Times and ratios use an exponential curve, so equal turns feel like equal changes. Some knobs only change numbers the voice reads while it plays (decay, vibrato, FM index), and those are free. Others need a new waveform: **tone** tilts the harmonics in the band-limited table (turning high harmonics up or down, like a tone control), **squeeze** changes the robot's pulse width (a thin pulse brings back the even harmonics, which sounds nasal), the organ knobs are **drawbars** (harmonics 1+2, 3+4, 6+8), and the pluck knobs change the **string model** itself. Those settings snap to a few positions so each new waveform is built once and reused.
+
 ## 4. Ingredient two: envelopes (ADSR)
 
 - **A**ttack: how fast the note rises. Piano is 3 ms; flute is 60 ms, so it "breathes in".

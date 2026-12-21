@@ -12,12 +12,14 @@ import time
 
 import pygame
 
+from . import mods as M
 from . import samples
 from . import theme as T
 from .settings import FADE_LENGTHS, VOLUMES
 from .synth import INSTRUMENTS
 
-TABS = [("look", "Look"), ("sound", "Sound"), ("samples", "Samples"), ("about", "About")]
+TABS = [("look", "Look"), ("sound", "Sound"), ("knobs", "Knobs"), ("samples", "Samples"),
+        ("about", "About")]
 
 
 def human_size(n: int) -> str:
@@ -100,6 +102,10 @@ class SettingsPanel:
             setattr(self, which, max(0, getattr(self, which) + d))
         elif kind == "receive":
             app.set_receive(val)
+        elif kind == "knobs_on":
+            app.set_knobs_visible(*val)
+        elif kind == "knobs_reset":
+            app.reset_knobs(val)
         elif kind == "header":
             if app.header_visible != val:
                 app.toggle_header()
@@ -268,6 +274,32 @@ class SettingsPanel:
             info += f" · {e.device_name} · latency {e.latency * 1000:.0f} ms · dropouts {e.xruns}"
         s.blit(T.text(info, 20, T.SOFT_INK, 500), (x, y))
 
+    def draw_knobs(self, s, a):
+        app, st = self.app, self.app.settings
+        x, y = a.x, a.y
+        s.blit(T.text("Knobs on the play screen", 28, T.INK, 700), (x, y + 6))
+        s.blit(T.text("Each instrument's knobs change its recipe. Drag a knob up or right to turn it up; "
+                      "double-tap it to put it back.", 18, T.SOFT_INK, 500), (x, y + 44))
+        y += 86
+        for key, knobs in M.KNOBS.items():
+            r = pygame.Rect(x, y, a.w, 68)
+            s.blit(T.rounded(r.w, r.h, T.CREAM, T.R(18)), r)
+            s.blit(T.instrument_icon(key, 48, True), (r.x + 10, r.y + 10))
+            s.blit(T.text(app.instrument_name(key), 24, T.INK, 700), (r.x + 72, r.y + 6))
+            names = " · ".join(k.label for k in knobs)
+            s.blit(T.text(names, 17, T.SOFT_INK, 500), (r.x + 72, r.y + 38))
+            on = st["knobs_on"].get(key, True)
+            nx = self.segmented(s, r.right - 380, r.y + 8, ["show", "hide"], 0 if on else 1,
+                                lambda i, key=key: ("knobs_on", (key, i == 0)), h=52, min_w=96)
+            changed = any(abs(v - M.defaults(key).get(k, v)) > 0.005
+                          for k, v in st["mods"].get(key, {}).items())
+            if changed:
+                self.button(s, (r.right - 160, r.y + 8, 146, 52), "reset", ("knobs_reset", key), size=22)
+            else:
+                t = T.text("as designed", 18, T.SOFT_INK, 500)
+                s.blit(t, t.get_rect(center=(r.right - 87, r.centery)))
+            y += 76
+
     def draw_samples(self, s, a):
         app = self.app
         col_w = (a.w - 40) // 2
@@ -357,9 +389,9 @@ class SettingsPanel:
         t = T.text(f"{cur + 1} / {pages}", 20, T.SOFT_INK, 700)
         s.blit(t, (x + w // 2 - t.get_width() // 2, y + 10))
         if cur > 0:
-            self.button(s, (x + w // 2 - 130, y, 70, 44), "◂", ("page", (attr, -1)), size=22)
+            self.button(s, (x + w // 2 - 150, y, 90, 44), "back", ("page", (attr, -1)), size=22)
         if cur < pages - 1:
-            self.button(s, (x + w // 2 + 60, y, 70, 44), "▸", ("page", (attr, 1)), size=22)
+            self.button(s, (x + w // 2 + 60, y, 90, 44), "more", ("page", (attr, 1)), size=22)
 
     def draw_about(self, s, a):
         app = self.app

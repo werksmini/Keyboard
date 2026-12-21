@@ -41,7 +41,7 @@ def midi_to_freq(m: float) -> float:
 
 # ---------------------------------------------------------------- wavetables
 
-def _harmonics(shape: str, k: np.ndarray) -> np.ndarray:
+def _harmonics(shape: str, k: np.ndarray, param=None) -> np.ndarray:
     """Amplitude of harmonic k (1 = fundamental) for each named wave shape."""
     odd = (k % 2 == 1).astype(float)
     if shape == "sine":
@@ -51,6 +51,12 @@ def _harmonics(shape: str, k: np.ndarray) -> np.ndarray:
         return odd * sign / k**2
     if shape == "square":
         return odd / k
+    if shape == "pulse":
+        # A pulse wave that is "on" for a fraction `duty` of each cycle.
+        # duty 0.5 is a square; thinner pulses add the even harmonics back
+        # and sound more nasal and buzzy.
+        duty = 0.5 if param is None else float(param)
+        return np.abs(np.sin(np.pi * k * duty)) / k
     if shape == "saw":
         return 1.0 / k
     if shape == "piano_bright":
@@ -61,24 +67,32 @@ def _harmonics(shape: str, k: np.ndarray) -> np.ndarray:
     if shape == "organ":
         # Hammond-ish drawbars on harmonics 1, 2, 3, 4, 6, 8
         bars = {1: 1.0, 2: 0.75, 3: 0.55, 4: 0.45, 6: 0.28, 8: 0.2}
-        return np.array([bars.get(int(x), 0.0) for x in k])
+        deep, mid, top = param if param is not None else (1.0, 1.0, 1.0)
+        group = {1: deep, 2: deep, 3: mid, 4: mid, 6: top, 8: top}
+        return np.array([bars.get(int(x), 0.0) * group.get(int(x), 0.0) for x in k])
     if shape == "flute":
         return np.array([{1: 1.0, 2: 0.22, 3: 0.07, 4: 0.02}.get(int(x), 0.0) for x in k])
     raise ValueError(shape)
 
 
-@lru_cache(maxsize=1024)
-def wavetable(shape: str, freq_bucket: int, sr: int = SR) -> np.ndarray:
+@lru_cache(maxsize=2048)
+def wavetable(shape: str, freq_bucket: int, sr: int = SR, tone: float = 0.0,
+              param=None) -> np.ndarray:
     """
     One cycle of `shape`, containing only harmonics below ~Nyquist for notes
     around `freq_bucket` Hz. (This is the "band-limited wavetable" trick.)
     Returned with one extra sample at the end to make interpolation easy.
+
+    `tone` tilts the harmonics like a tone control: above 0 the high
+    harmonics are turned down (darker), below 0 they are turned up (brighter).
     """
     nyquist = sr / 2
     max_k = max(1, int(nyquist * 0.92 / max(freq_bucket, 1)))
     max_k = min(max_k, 200)
     k = np.arange(1, max_k + 1)
-    amps = _harmonics(shape, k)
+    amps = _harmonics(shape, k, param) * k.astype(float) ** (-tone)
+    if not amps.any():
+        amps = (k == 1).astype(float)          # every drawbar pulled out: keep a sine
     x = np.arange(TABLE_SIZE) / TABLE_SIZE
     table = (amps[:, None] * np.sin(2 * np.pi * k[:, None] * x[None, :])).sum(axis=0)
     peak = np.max(np.abs(table)) or 1.0
@@ -98,7 +112,7 @@ def read_table(table: np.ndarray, phase: np.ndarray) -> np.ndarray:
 
 @lru_cache(maxsize=256)
 def karplus_strong(freq: float, seconds: float = 3.0, sr: int = SR,
-                   seed: int = 7) -> np.ndarray:
+                   seed: int = 7, soft: int = 1, t60_scale: float = 1.0) -> np.ndarray:
     """
     Plucked string. A delay line of length P is filled with noise; each pass
     through the loop averages neighbouring samples (a tiny low-pass filter),
@@ -113,7 +127,7 @@ def karplus_strong(freq: float, seconds: float = 3.0, sr: int = SR,
     P = max(2, int(sr / freq - 0.5))
     # Loss per trip round the loop, chosen so the note rings for about
     # `t60` seconds (time to fall 60 dB). Low strings ring longer.
-    t60 = float(np.interp(freq, [100, 2000], [3.0, 1.3]))
+    t60 = float(np.interp(freq, [100, 2000], [3.0, 1.3])) * t60_scale
     # The averaging filter also shaves a little off the fundamental each
     # pass (gain cos(pi*f/sr)), which matters a lot for high notes - undo it.
     damping = min(0.99995, 10 ** (-3 / (freq * t60)) / np.cos(np.pi * freq / sr))
@@ -124,7 +138,8 @@ def karplus_strong(freq: float, seconds: float = 3.0, sr: int = SR,
     burst -= burst.mean()
     y[:P] = burst
     # pre-soften the burst a little for a rounder "kid friendly" tone
-    y[1:P] = 0.5 * (y[1:P] + y[: P - 1])
+    for _ in range(soft):          # each pass is a gentle low-pass: a softer pick
+        y[1:P] = 0.5 * (y[1:P] + y[: P - 1])
     y[P] = damping * 0.5 * (y[0] + y[P - 1])
     i = P + 1
     while i < n_total:
@@ -165,6 +180,10 @@ class Instrument:
     fm_index: float = 3.0
     fm_index_decay: float = 0.6
     gain: float = 1.0
+    tone: float = 0.0             # harmonic tilt: >0 darker, <0 brighter (the "bright" knobs)
+    param: object = None          # shape parameter: pulse width, organ drawbars
+    ks_soft: int = 1              # plucked string: low-pass passes on the pick
+    ks_t60: float = 1.0           # plucked string: ring time multiplier
     extra: dict = field(default_factory=dict, compare=False, hash=False)
 
 
@@ -179,7 +198,7 @@ INSTRUMENTS: dict[str, Instrument] = {
                    release=0.6, fm_ratio=3.5, fm_index=3.2, fm_index_decay=0.5,
                    gain=0.9),
         Instrument("robot", "Robot", "table", attack=0.004, decay=0.15, sustain=0.6,
-                   release=0.04, shape="square", gain=0.45),
+                   release=0.04, shape="pulse", param=0.5, gain=0.45),
         Instrument("flute", "Flute", "table", attack=0.06, decay=0.2, sustain=0.85,
                    release=0.09, shape="flute", vibrato=0.006, gain=0.9),
         Instrument("pluck", "Pluck", "ks", attack=0.001, decay=10.0, sustain=1.0,
@@ -210,10 +229,12 @@ class Voice:
         self.done = False
         self.rel_tau = inst.release
         bucket = int(round(self.freq))
-        self._t1 = wavetable(inst.shape, bucket, sr) if inst.osc == "table" else None
-        self._t2 = (wavetable(inst.shape2, bucket, sr)
+        self._t1 = (wavetable(inst.shape, bucket, sr, inst.tone, inst.param)
+                    if inst.osc == "table" else None)
+        self._t2 = (wavetable(inst.shape2, bucket, sr, inst.tone)
                     if inst.osc == "table" and inst.shape2 else None)
-        self._ks = karplus_strong(round(self.freq, 3), sr=sr) if inst.osc == "ks" else None
+        self._ks = (karplus_strong(round(self.freq, 3), sr=sr, soft=inst.ks_soft,
+                                   t60_scale=inst.ks_t60) if inst.osc == "ks" else None)
 
     # --- envelope ---------------------------------------------------------
     def _held_env(self, t: np.ndarray | float):

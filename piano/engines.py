@@ -24,6 +24,7 @@ from collections import deque
 
 import numpy as np
 
+from . import mods as M
 from .samples import make_voice, resolve
 from .synth import SR, soft_clip
 
@@ -39,9 +40,11 @@ class BaseEngine:
         self.gain = 1.0
         self.set_instrument(instrument)
 
-    def set_instrument(self, key: str):
+    def set_instrument(self, key: str, mods: dict | None = None):
+        """Choose an instrument; `mods` are its knob positions (see mods.py)."""
         self.key = key
-        self.instrument = resolve(key)
+        self.mods = mods
+        self.instrument = M.apply(resolve(key), mods)
 
     def set_volume(self, gain: float):
         self.gain = gain
@@ -193,7 +196,8 @@ def _audio_process(conn, scope_buf, stats_buf, instrument, blocksize, device, la
         elif cmd == "off":
             synth.note_off(msg[1])
         elif cmd == "inst":
-            synth.instrument = resolve(msg[1])     # loads a sample library if needed
+            # loads a sample library if needed, then applies the knobs
+            synth.instrument = M.apply(resolve(msg[1]), msg[2] if len(msg) > 2 else None)
         elif cmd == "vol":
             synth.gain = float(msg[1])
         elif cmd == "quit":
@@ -246,10 +250,11 @@ class LiveEngine(BaseEngine):
     def note_off(self, midi):
         self._send("off", midi)
 
-    def set_instrument(self, key):
-        # the audio process loads the sound; the app only needs the name
+    def set_instrument(self, key, mods=None):
+        # the audio process loads the sound and applies the knobs; the app only needs the name
         self.key = key
-        self._send("inst", key)
+        self.mods = mods
+        self._send("inst", key, mods)
 
     def set_volume(self, gain):
         self.gain = gain
@@ -307,11 +312,16 @@ class SampledEngine(BaseEngine):
         for key in INSTRUMENTS:
             self._ensure(key)
 
-    def _ensure(self, key):
+    @staticmethod
+    def _cache_key(key, mods):
+        return (key, tuple(sorted((mods or {}).items())))
+
+    def _ensure(self, key, mods=None):
+        ck = self._cache_key(key, mods)
         with self._render_lock:
-            if key in self.cache:
+            if ck in self.cache:
                 return
-            inst = resolve(key)
+            inst = M.apply(resolve(key), mods)
             bank = {}
             for m in range(self.low, self.high + 1):
                 # piano/bell/pluck ring out naturally; organ/flute/robot hold steady
@@ -321,16 +331,37 @@ class SampledEngine(BaseEngine):
                 arr = arr * 0.33      # headroom: pygame sums channels and clamps
                 pcm = (arr * 32767).astype(np.int16)
                 bank[m] = (self.pg.mixer.Sound(buffer=pcm.tobytes()), pcm)
-            self.cache[key] = bank
+            self.cache[ck] = bank
+            # keep memory bounded: drop old knob variations, keep the defaults
+            extra = [k for k in self.cache if k[1] and k != ck]
+            for k in extra[:-2]:
+                del self.cache[k]
 
-    def set_instrument(self, key):
-        self._ensure(key)
-        super().set_instrument(key)
+    def set_instrument(self, key, mods=None):
+        ck = self._cache_key(key, mods)
+        if ck not in self.cache and self._cache_key(key, None) in self.cache:
+            # Re-rendering every note takes a moment: keep playing the current
+            # sound and switch when the new one is ready (latest request wins).
+            self._wanted = ck
+
+            def work():
+                time.sleep(0.25)                # wait for the knob to stop moving
+                if self._wanted != ck:
+                    return
+                self._ensure(key, mods)
+                if self._wanted == ck:
+                    self.key, self.mods, self._active = key, mods, ck
+            threading.Thread(target=work, daemon=True).start()
+            return
+        self._ensure(key, mods)
+        self._wanted = ck
+        self._active = ck
+        super().set_instrument(key, mods)
 
     def note_on(self, midi, velocity=0.9):
         midi = max(self.low, min(self.high, midi))
         self.note_off(midi)
-        snd, arr = self.cache[self.key][midi]
+        snd, arr = self.cache[getattr(self, "_active", self._cache_key(self.key, None))][midi]
         ch = snd.play()
         if ch is not None:
             ch.set_volume(min(1.0, velocity / 0.9) * self.gain)

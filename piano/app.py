@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import pygame
 
+from . import mods as M
 from . import samples
 from . import theme as T
 from .engines import make_engine
@@ -109,6 +110,7 @@ class App:
                 lib["key"] == self.instrument for lib in samples.list_libraries()):
             self.instrument = "piano"
         self.engine = make_engine(engine, self.instrument, **(audio or {}))
+        self.engine.set_instrument(self.instrument, self.mods_for(self.instrument))
         self.engine.set_volume(VOLUMES[self.settings["volume"]][1])
         self.audio_debug = audio_debug
         self._dbg_at = 0.0
@@ -297,10 +299,55 @@ class App:
         elif key == "volume":
             self.engine.set_volume(VOLUMES[value][1])
 
+    # ------------------------------------------------------------- knobs
+    KNOB_SIZE = 92
+    KNOB_SLOT = 156
+
+    def mods_for(self, key: str) -> dict | None:
+        """Knob positions for an instrument (defaults filled in), or None if it has no knobs."""
+        if key not in M.KNOBS:
+            return None
+        return {**M.defaults(key), **self.settings["mods"].get(key, {})}
+
+    def knobs_visible(self, key: str | None = None) -> bool:
+        key = key or self.instrument
+        return key in M.KNOBS and self.settings["knobs_on"].get(key, True)
+
+    def set_knobs_visible(self, key: str, on: bool):
+        self.settings["knobs_on"][key] = on
+        self.settings.save()
+
+    def reset_knobs(self, key: str):
+        self.settings["mods"].pop(key, None)
+        self.settings.save()
+        if key == self.instrument:
+            self.engine.set_instrument(key, self.mods_for(key))
+
+    def knob_rects(self) -> list[tuple[pygame.Rect, "M.Knob"]]:
+        if self.mode != "play" or not self.knobs_visible():
+            return []
+        knobs = M.KNOBS[self.instrument]
+        right = self.stage.right - 16
+        x0 = right - self.KNOB_SLOT * len(knobs)
+        out = []
+        for i, k in enumerate(knobs):
+            cx = x0 + self.KNOB_SLOT * i + self.KNOB_SLOT // 2
+            out.append((pygame.Rect(cx - self.KNOB_SIZE // 2, self.stage.y + 16,
+                                    self.KNOB_SIZE, self.KNOB_SIZE), k))
+        return out
+
+    def turn_knob(self, knob_id: str, value: float, save=False):
+        key = self.instrument
+        vals = self.settings["mods"].setdefault(key, {})
+        vals[knob_id] = round(min(1.0, max(0.0, value)), 4)
+        self.engine.set_instrument(key, self.mods_for(key))
+        if save:
+            self.settings.save()
+
     def select_instrument(self, key):
         self.release_all()
         self.instrument = key
-        self.engine.set_instrument(key)
+        self.engine.set_instrument(key, self.mods_for(key))
         self.settings.set("instrument", key)
         if key.startswith("lib:"):
             self.settings.set("last_library", key)
@@ -542,6 +589,18 @@ class App:
             self.logo_down = self.now
             self.pointers[pid] = "logo"
             return
+        for rect, knob in self.knob_rects():
+            if rect.inflate(40, 60).collidepoint(pos):
+                start = self.mods_for(self.instrument)[knob.id]
+                last = getattr(self, "_knob_tap", (None, 0))
+                if last[0] == knob.id and self.now - last[1] < 0.35:      # double tap: reset
+                    self.turn_knob(knob.id, M.defaults(self.instrument)[knob.id], save=True)
+                    self._knob_tap = (None, 0)
+                    self.pointers[pid] = "knob-done"
+                    return
+                self._knob_tap = (knob.id, self.now)
+                self.pointers[pid] = ("knob", knob.id, start, pos)
+                return
         b = self.button_at(pos)
         if b:
             self.pointers[pid] = b
@@ -556,6 +615,12 @@ class App:
 
     def pointer_move(self, pid, pos):
         cur = self.pointers.get(pid)
+        if isinstance(cur, tuple) and cur[0] == "knob":
+            _, knob_id, start, origin = cur
+            # drag up or right to turn up; a 200 px drag goes end to end
+            delta = ((pos[0] - origin[0]) - (pos[1] - origin[1])) / 200
+            self.turn_knob(knob_id, start + delta)
+            return
         if not (isinstance(cur, int) or cur == "slide"):
             return
         prev = self.ptr_pos.get(pid, pos)
@@ -580,6 +645,8 @@ class App:
     def pointer_up(self, pid, pos):
         self.ptr_pos.pop(pid, None)
         cur = self.pointers.pop(pid, None)
+        if isinstance(cur, tuple) and cur[0] == "knob":
+            self.settings.save()
         if cur == "logo":
             self.logo_down = None
         elif isinstance(cur, int):
@@ -881,10 +948,25 @@ class App:
             s.blit(T.rounded(card.w, card.h, T.PANEL, T.R(22)), card)
             t = T.text(T.label("tap a key!"), 40, T.SOFT_INK, 700)
             s.blit(t, t.get_rect(center=card.center))
-        scope = pygame.Rect(card.right + 36, self.stage.y + 46, self.stage.right - card.right - 70,
-                            self.stage.h - 70)
+        knobs = self.knob_rects()
+        right = (knobs[0][0].centerx - self.KNOB_SLOT // 2 - 20) if knobs else self.stage.right - 34
+        col, caption = T.instrument_style(self.instrument)
+        name = self.instrument_name(self.instrument).upper()
+        nt = T.text(name, 24, T.INK, 800)
+        tx = card.right + 36
+        s.blit(nt, (tx, self.stage.y + 14))
+        if knobs:       # less room: the explanation goes on its own line, shortened to fit
+            cap = caption
+            f = T.font(18, 500)
+            while f.size(cap)[0] > right - tx and len(cap) > 4:
+                cap = cap[:-2].rstrip() + "…" if not cap.endswith("…") else cap[:-2] + "…"
+            s.blit(T.text(cap, 18, T.SOFT_INK, 500), (tx, self.stage.y + 44))
+            scope = pygame.Rect(tx, self.stage.y + 72, right - tx, self.stage.h - 86)
+        else:
+            s.blit(T.text(caption, 22, T.SOFT_INK, 500), (tx + nt.get_width() + 30, self.stage.y + 16))
+            scope = pygame.Rect(tx, self.stage.y + 46, right - tx, self.stage.h - 70)
         if T.SCOPE_BG:      # the Synth theme draws the wave on a little screen
-            screen = pygame.Rect(scope.x - 12, self.stage.y + 50, scope.w + 24, self.stage.h - 92)
+            screen = pygame.Rect(scope.x - 12, scope.y + 4, scope.w + 24, scope.h - (14 if knobs else 22))
             s.blit(T.rounded(screen.w, screen.h, T.SCOPE_BG, T.R(10)), screen)
             scope = screen.inflate(-24, -12)
             for gx in range(1, 8):
@@ -893,19 +975,29 @@ class App:
         pygame.draw.line(s, T.PANEL if not T.SCOPE_BG else (40, 40, 40),
                          (scope.x, scope.centery), (scope.right, scope.centery), 2)
         self._scope(s, scope, T.SCOPE, 5 if not T.SCOPE_BG else 3)
-        col, caption = T.instrument_style(self.instrument)
-        name = self.instrument_name(self.instrument).upper()
-        nt = T.text(name, 24, T.INK, 800)
-        s.blit(nt, (card.right + 36, self.stage.y + 14))
-        s.blit(T.text(caption, 22, T.SOFT_INK, 500), (card.right + 36 + nt.get_width() + 30, self.stage.y + 16))
-        if m is not None and not T.SCOPE_BG:
+        if m is not None and not knobs:
             hz = midi_to_freq(m)
-            t = T.text(f"this wave wiggles {hz:.0f} times every second", 22, T.SOFT_INK, 500)
-            s.blit(t, (scope.right - t.get_width(), self.stage.bottom - 32))
-        elif m is not None:
-            hz = midi_to_freq(m)
-            t = T.text(f"{hz:.1f} HZ", 20, T.SCOPE, 700)
-            s.blit(t, (scope.right - t.get_width(), self.stage.bottom - 30))
+            if not T.SCOPE_BG:
+                t = T.text(f"this wave wiggles {hz:.0f} times every second", 22, T.SOFT_INK, 500)
+                s.blit(t, (scope.right - t.get_width(), self.stage.bottom - 32))
+            else:
+                t = T.text(f"{hz:.1f} HZ", 20, T.SCOPE, 700)
+                s.blit(t, (scope.right - t.get_width(), self.stage.bottom - 30))
+        # knobs
+        if knobs:
+            vals = self.mods_for(self.instrument)
+            pygame.draw.line(s, T.PANEL, (right + 18, self.stage.y + 18), (right + 18, self.stage.bottom - 18), 3)
+            dragging = {p[1] for p in self.pointers.values() if isinstance(p, tuple) and p[0] == "knob"}
+            for rect, k in knobs:
+                v = vals[k.id]
+                body = col if col != T.INK else T.ON_BG
+                img = T.knob(rect.w, int(round(v * 100)), body, T.PANEL, T.INK, T.on_color(body)
+                             if body != T.ON_BG else T.ON_FG, T.NAME)
+                s.blit(img, rect)
+                lab = T.text(T.label(k.label), 22, T.RED if k.id in dragging else T.INK, 700)
+                s.blit(lab, lab.get_rect(midtop=(rect.centerx, rect.bottom + 6)))
+                sub = T.text(k.what, 15, T.SOFT_INK, 500)
+                s.blit(sub, sub.get_rect(midtop=(rect.centerx, rect.bottom + 34)))
 
     def draw_learn(self, s):
         for b in self._stage_buttons():

@@ -19,6 +19,8 @@ DEFAULTS = {
     "last_library": None,       # sample library shown in the header's 7th slot
     "echo_speed": 1,
     "receive": False,           # web upload page on the local network
+    "knobs_on": {},             # instrument -> show its knobs on the play screen (default yes)
+    "mods": {},                 # instrument -> {knob id: position 0..1}
 }
 FADE_LENGTHS = [("short", 0.8), ("medium", 1.6), ("long", 3.0)]
 VOLUMES = [("quiet", 0.35), ("medium", 0.6), ("loud", 0.8), ("max", 1.0)]
@@ -26,7 +28,7 @@ VOLUMES = [("quiet", 0.35), ("medium", 0.6), ("loud", 0.8), ("max", 1.0)]
 
 class Settings(dict):
     def __init__(self):
-        super().__init__(DEFAULTS)
+        super().__init__(json.loads(json.dumps(DEFAULTS)))     # a deep copy
         try:
             self.update({k: v for k, v in json.loads(PATH.read_text()).items() if k in DEFAULTS})
         except (OSError, ValueError):

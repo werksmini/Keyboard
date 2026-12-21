@@ -113,7 +113,7 @@ INSTRUMENT_STYLE = {
     "piano": (RED, "A bright wave that mellows as it fades — wavetable synthesis"),
     "organ": (BLUE, "Six sine waves stacked like organ pipes — additive synthesis"),
     "bell": (YELLOW, "One wave wobbling another — FM synthesis"),
-    "robot": (None, "A square wave: only the odd harmonics — wavetable synthesis"),
+    "robot": (None, "A pulse wave: squeeze it thinner for more buzz — wavetable synthesis"),
     "flute": (GREEN, "A soft wave with a gentle wobble (vibrato)"),
     "pluck": (ORANGE, "Noise in a tiny echo loop — Karplus-Strong string"),
     "sample": (VIOLET, "Real recordings played faster or slower — sampling"),
@@ -347,3 +347,41 @@ def instrument_icon(key: str, size: int, active: bool) -> pygame.Surface:
     if key.startswith("lib:"):
         key = "sample"
     return _instrument_icon(key, size, active, NAME)
+
+
+@lru_cache(maxsize=1024)
+def knob(size: int, step: int, color, track, arc, pointer, theme: str) -> pygame.Surface:
+    """
+    A knob drawn at one of 100 positions (step 0..100): a track ring with the
+    value arc swept clockwise from 7 o'clock to 5 o'clock, and a coloured body
+    with a pointer line. Cached, because drawing arcs every frame is slow.
+    """
+    s = size * SS
+    surf = _canvas(s, s, track)
+    c = s / 2
+    r_out, ring = s * 0.5, s * 0.085
+    start, sweep = math.radians(225), math.radians(270)    # 0 at 3 o'clock, counter-clockwise
+    v = step / 100
+
+    def arc_points(a0, a1, rad, n=60):
+        return [(c + rad * math.cos(a0 + (a1 - a0) * i / n), c - rad * math.sin(a0 + (a1 - a0) * i / n))
+                for i in range(n + 1)]
+
+    def band(a0, a1, col):
+        if abs(a1 - a0) < 1e-3:
+            return
+        outer = arc_points(a0, a1, r_out)
+        inner = arc_points(a1, a0, r_out - ring)
+        pygame.draw.polygon(surf, col, outer + inner)
+        for a in (a0, a1):              # round the ends
+            pygame.draw.circle(surf, col, (c + (r_out - ring / 2) * math.cos(a),
+                                           c - (r_out - ring / 2) * math.sin(a)), ring / 2)
+
+    band(start, start - sweep, track)
+    band(start, start - sweep * v, arc)
+    body = s * 0.34
+    pygame.draw.circle(surf, color, (c, c), body)
+    a = start - sweep * v
+    pygame.draw.line(surf, pointer, (c + body * 0.25 * math.cos(a), c - body * 0.25 * math.sin(a)),
+                     (c + body * 0.88 * math.cos(a), c - body * 0.88 * math.sin(a)), int(s * 0.05))
+    return _fast(pygame.transform.smoothscale(surf, (size, size)))
