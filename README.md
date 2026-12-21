@@ -83,8 +83,15 @@ On Raspberry Pi OS (desktop):
 ```bash
 git clone https://github.com/werksmini/Keyboard.git
 cd Keyboard
-./install.sh          # apt packages, venv, and autostart at login
+./install.sh          # apt packages, venv, menu entries, and Keyboard starts at login
 ./run.sh              # start it now
+```
+
+Installer options (you can re-run it any time):
+
+```bash
+./install.sh --no-autostart   # don't start at login (and turn it off if it was on)
+./install.sh --desktop        # also put Keyboard and Steps icons on the desktop
 ```
 
 Choose the audio output from the speaker icon in the taskbar (right-click it), or with `sudo raspi-config` → System Options → Audio.

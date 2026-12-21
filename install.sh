@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # Install Keyboard on Raspberry Pi OS (desktop). Run from the repo folder:
-#   ./install.sh            install + start automatically at login
-#   ./install.sh --no-autostart
+#   ./install.sh                 install + start Keyboard automatically at login
+#   ./install.sh --no-autostart  install, and turn start-at-login off
+#   ./install.sh --desktop       also put Keyboard and Steps icons on the desktop
 set -euo pipefail
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
+AUTOSTART_ON=1; DESKTOP_ICONS=0
+for arg in "$@"; do
+  case $arg in
+    --no-autostart) AUTOSTART_ON=0 ;;      # also removes an existing start-at-login entry
+    --desktop) DESKTOP_ICONS=1 ;;          # put Keyboard and Steps icons on the desktop
+    *) echo "unknown option: $arg"; exit 1 ;;
+  esac
+done
 
 echo "==> System packages"
 sudo apt-get update
@@ -26,23 +35,27 @@ Type=Application
 Name=$name
 Comment=$comment
 Exec=$cmd
+Icon=$APP_DIR/assets/icons/$app.png
 Terminal=false
-Categories=AudioVideo;Audio;Education;
+Categories=AudioVideo;Audio;
 DESKTOP
+  chmod +x "$HOME/.local/share/applications/$app.desktop"
+  if [[ $DESKTOP_ICONS == 1 ]]; then
+    mkdir -p "$HOME/Desktop"
+    cp "$HOME/.local/share/applications/$app.desktop" "$HOME/Desktop/$app.desktop"
+    chmod +x "$HOME/Desktop/$app.desktop"
+  fi
 done
 chmod +x "$APP_DIR/run-steps.sh"
 
-if [[ "${1:-}" != "--no-autostart" ]]; then
-  echo "==> Autostart at login"
+AUTOSTART="$HOME/.config/autostart/keyboard.desktop"
+if [[ $AUTOSTART_ON == 1 ]]; then
+  echo "==> Start Keyboard automatically at login"
   mkdir -p "$HOME/.config/autostart"
-  cat > "$HOME/.config/autostart/keyboard.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Keyboard
-Comment=Kids' piano
-Exec=$APP_DIR/run.sh
-X-GNOME-Autostart-enabled=true
-DESKTOP
+  cp "$HOME/.local/share/applications/keyboard.desktop" "$AUTOSTART"
+elif [[ -f $AUTOSTART ]]; then
+  echo "==> Turning off start-at-login"
+  rm -f "$AUTOSTART"
 fi
 
 echo
