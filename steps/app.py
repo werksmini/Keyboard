@@ -145,8 +145,8 @@ class StepsApp:
     def buttons(self) -> list[tuple[pygame.Rect, tuple]]:
         b = [
             (pygame.Rect(PLAY_X, 8, 72, 72), ("play", None)),
-            (pygame.Rect(MINUS_X, 18, 52, 52), ("tempo", -5)),
-            (pygame.Rect(PLUS_X, 18, 52, 52), ("tempo", +5)),
+            (pygame.Rect(MINUS_X, 18, 52, 52), ("tempo", -1)),
+            (pygame.Rect(PLUS_X, 18, 52, 52), ("tempo", +1)),
             (pygame.Rect(MENU_X, 18, 196, 52), ("menu", None)),
             (pygame.Rect(SWING_X, 18, 196, 52), ("swing", None)),
             (pygame.Rect(T.W - 76, 14, 60, 60), ("quit", None)),
@@ -223,6 +223,8 @@ class StepsApp:
         for r, action in self.buttons():
             if r.collidepoint(pos):
                 self.pointers[pid] = "button"
+                if action[0] == "tempo":       # hold to keep going
+                    self.pointers[pid] = ("tempo", action[1], time.monotonic(), time.monotonic())
                 self.do(action)
                 return
         cell = self.cell_at(pos)
@@ -248,6 +250,25 @@ class StepsApp:
 
     def pointer_up(self, pid, pos):
         self.pointers.pop(pid, None)
+
+    def _tempo_repeat(self):
+        """Holding − or +: after a moment it repeats by 1, then jumps by 5s."""
+        now = time.monotonic()
+        for pid, p in list(self.pointers.items()):
+            if not (isinstance(p, tuple) and p[0] == "tempo"):
+                continue
+            _, d, t0, last = p
+            held = now - t0
+            if held < 0.45 or now - last < (0.07 if held < 1.6 else 0.12):
+                continue
+            bpm = self.pattern.bpm
+            if held < 1.6:
+                bpm += d
+            else:            # fast: move to the next multiple of 5
+                bpm = (bpm // 5 + (1 if d > 0 else (-1 if bpm % 5 == 0 else 0))) * 5
+            self.pattern.bpm = max(60, min(180, bpm))
+            self.pointers[pid] = ("tempo", d, t0, now)
+            self.changed()
 
     def _paint(self, row, step, value):
         t = self.pattern.tracks[row]
@@ -283,6 +304,7 @@ class StepsApp:
     def update(self):
         if hasattr(self.engine, "poll"):
             self.engine.poll()
+        self._tempo_repeat()
         if self.dirty_at and time.monotonic() - self.dirty_at > 1.0:
             self.save()
         step, age = self.engine.heard_step()

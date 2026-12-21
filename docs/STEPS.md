@@ -16,7 +16,7 @@ python3 -m steps --windowed  # on a laptop, for development
 | Light a drum box | Tap it (tap again to clear). Drag along a row to light many |
 | Paint a note | Pick a note at the bottom (C D E G A C'), then tap bass or lead boxes. Tap a box with the same note to clear it |
 | Play / stop | ▶ (or the space bar) |
-| Tempo | − / + (60–180 BPM) |
+| Tempo | − / + by 1; hold to keep going (after a moment it jumps in 5s). 60–180 BPM |
 | Swing | straight → swing → swing lots |
 | Mute a track | Tap its name. The notes stay in the pattern but don't play |
 | Change a synth sound | Tap the small sound name under bass or lead |
