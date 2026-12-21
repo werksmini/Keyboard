@@ -15,6 +15,23 @@ python3 -m venv --system-site-packages "$APP_DIR/.venv"
 
 chmod +x "$APP_DIR/run.sh"
 
+echo "==> Menu entries (Menu > Sound & Video)"
+mkdir -p "$HOME/.local/share/applications"
+for app in keyboard steps; do
+  if [[ $app == keyboard ]]; then name="Keyboard"; cmd="$APP_DIR/run.sh"; comment="Kids' piano";
+  else name="Steps"; cmd="$APP_DIR/run-steps.sh"; comment="Step sequencer"; fi
+  cat > "$HOME/.local/share/applications/$app.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=$comment
+Exec=$cmd
+Terminal=false
+Categories=AudioVideo;Audio;Education;
+DESKTOP
+done
+chmod +x "$APP_DIR/run-steps.sh"
+
 if [[ "${1:-}" != "--no-autostart" ]]; then
   echo "==> Autostart at login"
   mkdir -p "$HOME/.config/autostart"
@@ -29,5 +46,6 @@ DESKTOP
 fi
 
 echo
-echo "Done. Start it now with:  $APP_DIR/run.sh"
+echo "Done. Start the piano with:      $APP_DIR/run.sh"
+echo "Start the sequencer with:        $APP_DIR/run-steps.sh"
 echo "Quit: hold the logo for 3 seconds (or press Esc on a keyboard)."

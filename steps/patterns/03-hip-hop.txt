@@ -1,0 +1,10 @@
+# Hip hop
+bpm 88
+swing 0.25
+kick   x......x..x.....
+snare  ....x.......x...
+hat    x.x.x.x.x.x.x.x.
+clap   ................
+bass   C2 . . . . . . E2 . . G2 . . . . .
+lead   . . . . . . . . E4 . D4 . C4 . . .
+sound  lead bell

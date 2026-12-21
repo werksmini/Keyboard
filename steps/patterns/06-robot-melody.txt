@@ -1,0 +1,10 @@
+# Robot melody
+bpm 110
+swing 0
+kick   x.....x...x.....
+snare  ....x.......x...
+hat    x.x.x.x.x.x.x.x.
+clap   ................
+bass   C2 . . . . . . . A2 . . . G2 . . .
+lead   C4 . E4 . G4 . A4 . G4 . E4 . D4 . . .
+sound  lead robot

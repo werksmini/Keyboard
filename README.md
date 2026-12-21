@@ -61,6 +61,12 @@ To keep big libraries small enough for a Pi, the import keeps one recording per 
 
 ![Samples](docs/settings-samples.png)
 
+## Also in this repo: Steps, a step sequencer
+
+![Steps](docs/steps.png)
+
+**Steps** is a dead-simple 16-step drum machine and synth for the same touchscreen (`./run-steps.sh`). **Sequencer school** (`companion/index.html`) is a browser course that teaches how sequencers work in 10 short hands-on lessons. Both use the same pattern text format, so beats move between them. See [docs/STEPS.md](docs/STEPS.md).
+
 ## Hardware
 
 - Raspberry Pi 4 (any RAM size; the sampled engine uses about 120 MB)
@@ -124,6 +130,8 @@ piano/
   settings_ui.py  the settings panel
   upload_server.py  the "send from a computer" page
   assets/fonts Jost (SIL Open Font License)
+steps/                   the Steps sequencer (see docs/STEPS.md)
+companion/index.html     sequencer school, the browser companion
 scripts/screenshots.py   renders the UI headlessly into docs/
 tests/                   tuning, levels, timing: python3 -m pytest -q
 ```

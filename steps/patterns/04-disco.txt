@@ -1,0 +1,9 @@
+# Disco
+bpm 118
+swing 0
+kick   x...x...x...x...
+snare  ....x.......x...
+hat    ..x...x...x...x.
+clap   ................
+bass   C2 . C3 . C2 . C3 . A2 . C3 . G2 . C3 .
+lead   . . . . . . . . . . . . . . . .

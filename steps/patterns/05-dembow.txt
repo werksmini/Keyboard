@@ -1,0 +1,9 @@
+# Dembow (reggaeton)
+bpm 95
+swing 0
+kick   x...x...x...x...
+snare  ...x..x....x..x.
+hat    x.x.x.x.x.x.x.x.
+clap   ................
+bass   C2 . . . . . . . A2 . . . . . . .
+lead   . . . . . . . . . . . . . . . .

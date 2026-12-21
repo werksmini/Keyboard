@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>steps · sequencer school</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jost@5/800.css">
+<style>
+:root{
+  --cream:#f2ece0;--paper:#fbf8f2;--panel:#e9e1d2;--panel2:#ddd3c1;--ink:#161616;--soft:#5a5650;
+  --red:#e63b2e;--orange:#f08a24;--yellow:#f5c400;--green:#2f9c67;--blue:#1f5fbf;--violet:#6c4ab6;--pink:#ec7fa9;
+  --cell:clamp(26px,4.6vw,52px);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cream);color:var(--ink);font-family:Jost,Futura,"Century Gothic",system-ui,sans-serif;font-weight:500}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--blue)}
+.app{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+nav{padding:26px 18px;border-right:3px solid var(--ink);background:var(--paper);position:sticky;top:0;height:100vh;overflow:auto}
+.logo{display:flex;align-items:center;gap:7px;font-weight:800;font-size:30px;margin-bottom:4px}
+.logo i{display:inline-block;width:22px;height:22px}
+.logo .c{background:var(--red);border-radius:50%}.logo .s{background:var(--yellow);border-radius:3px}
+.logo .t{width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-bottom:21px solid var(--blue)}
+.sub{color:var(--soft);font-size:15px;margin:0 0 20px}
+nav ol{list-style:none;margin:0;padding:0;counter-reset:l}
+nav li button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:14px;font-weight:700;font-size:16px}
+nav li button:hover{background:var(--panel)}
+nav li button.on{background:var(--ink);color:var(--paper)}
+nav .num{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;border:2.5px solid currentColor}
+nav .done .num{background:var(--green);border-color:var(--green);color:#fff}
+main{padding:34px clamp(16px,4vw,56px) 80px;max-width:1180px;min-width:0}
+.kicker{font-weight:800;color:var(--red);letter-spacing:.06em;text-transform:uppercase;font-size:14px}
+h1{font-size:clamp(32px,4.6vw,52px);line-height:1.02;margin:6px 0 14px;font-weight:800}
+.lead{font-size:19px;line-height:1.5;max-width:760px}
+.lead p{margin:0 0 12px}
+.lead b{font-weight:800}
+.card{background:var(--paper);border:3px solid var(--ink);border-radius:26px;padding:18px;margin:22px 0}
+.goal{display:flex;gap:14px;align-items:flex-start;border-radius:20px;background:var(--panel);padding:14px 18px;margin:18px 0;font-size:17px}
+.goal .tick{flex:none;width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);display:grid;place-items:center;font-weight:800}
+.goal.done{background:#d8eedf}.goal.done .tick{background:var(--green);border-color:var(--green);color:#fff}
+.goal small{display:block;color:var(--soft);font-size:15px;margin-top:3px}
+.navbtns{display:flex;gap:12px;margin-top:22px}
+.btn{border:3px solid var(--ink);background:var(--cream);border-radius:999px;padding:10px 22px;font-weight:800;font-size:17px}
+.btn.primary{background:var(--ink);color:var(--paper)}
+.btn:disabled{opacity:.35;cursor:default}
+.aside{border-left:6px solid var(--yellow);padding:4px 0 4px 16px;color:var(--soft);font-size:16px;line-height:1.5;margin:14px 0;max-width:760px}
+/* ---- sequencer widget ---- */
+.toolbar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;margin-bottom:14px}
+.play{width:62px;height:62px;border-radius:50%;border:0;background:var(--blue);display:grid;place-items:center;flex:none}
+.play.on{background:var(--ink)}
+.play svg{width:26px;height:26px}
+.ctl{display:flex;align-items:center;gap:10px;font-weight:700}
+.ctl output{font-weight:800;font-size:24px;min-width:3ch;text-align:right}
+.ctl small{color:var(--soft);font-weight:500}
+input[type=range]{accent-color:var(--ink);width:150px}
+select{font:inherit;font-weight:700;border:3px solid var(--ink);border-radius:999px;padding:6px 12px;background:var(--cream)}
+.beats{display:flex;gap:6px}
+.beats span{width:30px;height:30px;border-radius:50%;background:var(--panel);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--soft)}
+.beats span.on{background:var(--ink);color:#fff}.beats span.on.first{background:var(--red)}
+.gridwrap{overflow-x:auto;padding-bottom:4px}
+.grid{display:grid;gap:5px;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;min-width:520px}
+.count{font-size:13px;color:var(--soft);text-align:center;font-weight:500}
+.count.big{font-size:20px;color:var(--ink);font-weight:800}
+.count.now{color:var(--red)}
+.head{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;padding:0 10px 0 4px;height:100%;border-radius:12px;border:0;background:none;text-align:left;white-space:nowrap}
+.head svg{width:24px;height:24px;flex:none}
+.head.muted{opacity:.35;text-decoration:line-through}
+.cell{width:100%;aspect-ratio:1;border-radius:10px;border:0;background:var(--panel);padding:0;display:grid;place-items:center;position:relative;transition:transform .06s}
+.cell.beat{background:var(--panel2)}
+.cell.gap,.count.gap{margin-left:8px;width:calc(100% - 8px)}
+.cell svg{width:52%;height:52%}
+.cell em{position:absolute;bottom:1px;font-style:normal;font-weight:800;font-size:11px}
+.cell.ph{outline:3px solid var(--ink);outline-offset:1px}
+.cell.ph.lit{transform:scale(1.1)}
+.cell.locked{cursor:default}
+.palette{display:flex;gap:8px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.palette b{margin-right:6px}
+.palette button{width:50px;height:50px;border-radius:12px;border:0;display:grid;place-items:center;position:relative}
+.palette button.sel{outline:4px solid var(--ink);outline-offset:2px}
+.palette button svg{width:22px;height:22px;margin-top:-10px}
+.palette button em{position:absolute;bottom:3px;font-style:normal;font-weight:800;font-size:13px}
+.info{color:var(--soft);font-size:15px;margin-top:10px;min-height:22px}
+.lab{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:14px 0}
+.lab button{border:3px solid var(--ink);border-radius:20px;background:var(--cream);padding:12px;text-align:left}
+.lab button b{display:flex;align-items:center;gap:8px;font-size:19px}
+.lab button span{display:block;color:var(--soft);font-size:14px;line-height:1.4;margin-top:4px}
+.lab button.tried{background:#d8eedf}
+canvas.scope{width:100%;height:120px;background:var(--paper);border-radius:16px;border:3px solid var(--ink);display:block}
+textarea{width:100%;min-height:170px;font:14px/1.45 ui-monospace,Menlo,monospace;border:3px solid var(--ink);border-radius:16px;padding:12px;background:var(--cream)}
+.calc{font-size:18px;line-height:1.6}
+.calc output{font-weight:800}
+@media (max-width:700px){.head span,.head small{display:none}}
+@media (max-width:1100px){.app{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:3px solid var(--ink)}nav ol{display:flex;flex-wrap:wrap;gap:4px}nav li button span.t{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav>
+    <div class="logo"><i class="c"></i><i class="s"></i><i class="t"></i>&nbsp;steps</div>
+    <p class="sub">sequencer school: learn how a drum machine thinks, one small idea at a time.</p>
+    <ol id="toc"></ol>
+  </nav>
+  <main id="main"></main>
+</div>
+<script>
+// ===================================================================== data
+// Starter beats: the same files as steps/patterns/*.txt on the Pi.
+// Keep in sync with:  python3 scripts/sync_companion.py
+// <presets>
+const PRESETS = [
+  "# Four on the floor\nbpm 120\nswing 0\nkick   x...x...x...x...\nsnare  ................\nhat    ..x...x...x...x.\nclap   ....x.......x...\nbass   . . C2 . . . C2 . . . A2 . . . G2 .\nlead   . . . . . . . . . . . . . . . .\n",
+  "# Rock\nbpm 100\nswing 0\nkick   x.......x.x.....\nsnare  ....x.......x...\nhat    x.x.x.x.x.x.x.x.\nclap   ................\nbass   C2 . . . . . . . C2 . C2 . . . G2 .\nlead   . . . . . . . . . . . . . . . .\n",
+  "# Hip hop\nbpm 88\nswing 0.25\nkick   x......x..x.....\nsnare  ....x.......x...\nhat    x.x.x.x.x.x.x.x.\nclap   ................\nbass   C2 . . . . . . E2 . . G2 . . . . .\nlead   . . . . . . . . E4 . D4 . C4 . . .\nsound  lead bell\n",
+  "# Disco\nbpm 118\nswing 0\nkick   x...x...x...x...\nsnare  ....x.......x...\nhat    ..x...x...x...x.\nclap   ................\nbass   C2 . C3 . C2 . C3 . A2 . C3 . G2 . C3 .\nlead   . . . . . . . . . . . . . . . .\n",
+  "# Dembow (reggaeton)\nbpm 95\nswing 0\nkick   x...x...x...x...\nsnare  ...x..x....x..x.\nhat    x.x.x.x.x.x.x.x.\nclap   ................\nbass   C2 . . . . . . . A2 . . . . . . .\nlead   . . . . . . . . . . . . . . . .\n",
+  "# Robot melody\nbpm 110\nswing 0\nkick   x.....x...x.....\nsnare  ....x.......x...\nhat    x.x.x.x.x.x.x.x.\nclap   ................\nbass   C2 . . . . . . . A2 . . . G2 . . .\nlead   C4 . E4 . G4 . A4 . G4 . E4 . D4 . . .\nsound  lead robot\n",
+];
+// </presets>
+
+const TRACKS = [["kick","drum"],["snare","drum"],["hat","drum"],["clap","drum"],["bass","synth"],["lead","synth"]];
+const KIND = Object.fromEntries(TRACKS);
+const SCALE = [0,2,4,7,9,12];                    // C D E G A C: the pentatonic palette
+const BASE = {bass:36, lead:60};
+const SOUNDS = {bass:["bass","robot"], lead:["pluck","bell","robot"]};
+const COUNT = ["1","e","&","a","2","e","&","a","3","e","&","a","4","e","&","a"];
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const C = {red:"#e63b2e",orange:"#f08a24",yellow:"#f5c400",green:"#2f9c67",blue:"#1f5fbf",violet:"#6c4ab6",pink:"#ec7fa9",ink:"#161616",light:"#fbf8f2"};
+const TRACK_STYLE = {kick:[C.red,"circle"],snare:[C.yellow,"square"],hat:[C.blue,"triangle"],clap:[C.green,"half"],bass:[C.orange,"diamond"],lead:[C.violet,"quarter"]};
+const NOTE_STYLE = {0:[C.red,"circle","C"],2:[C.orange,"square","D"],4:[C.yellow,"triangle","E"],5:[C.green,"half","F"],7:[C.blue,"diamond","G"],9:[C.violet,"quarter","A"],11:[C.pink,"ring","B"]};
+const noteStyle = m => NOTE_STYLE[m%12] || [...NOTE_STYLE[(m%12)-1].slice(0,2), NAMES[m%12]];
+const onColor = c => c===C.yellow ? C.ink : C.light;
+const noteName = m => NAMES[m%12] + (Math.floor(m/12)-1);
+function parseNote(t){const m=/^([A-Ga-g])([#b]?)(-?\d)$/.exec(t); if(!m) return null;
+  const pc={C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1].toUpperCase()]; return 12*(+m[3]+1)+pc+(m[2]==="#")-(m[2]==="b");}
+
+function shapeSVG(kind, color){
+  const p = {
+    circle:`<circle cx="12" cy="12" r="11" fill="${color}"/>`,
+    square:`<rect x="2" y="2" width="20" height="20" rx="2.5" fill="${color}"/>`,
+    triangle:`<polygon points="12,1 23,22 1,22" fill="${color}"/>`,
+    half:`<path d="M1 18 A11 11 0 0 1 23 18 Z" fill="${color}"/>`,
+    diamond:`<polygon points="12,0 24,12 12,24 0,12" fill="${color}"/>`,
+    quarter:`<path d="M2 22 L2 2 A20 20 0 0 1 22 22 Z" fill="${color}"/>`,
+    ring:`<circle cx="12" cy="12" r="9" fill="none" stroke="${color}" stroke-width="4"/>`,
+  }[kind];
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+}
+
+// ===================================================================== patterns (same text format as the Pi)
+function emptyPattern(){
+  const p = {title:"my beat", bpm:110, swing:0, tracks:{}, mute:{}, sound:{bass:"bass", lead:"pluck"}};
+  for(const [n] of TRACKS) p.tracks[n] = Array(16).fill(null);
+  return p;
+}
+function parsePattern(text){
+  const p = emptyPattern();
+  for(let line of text.split(/\r?\n/)){
+    line = line.trim(); if(!line) continue;
+    if(line.startsWith("#")){ p.title = line.replace(/^#+/,"").trim() || p.title; continue; }
+    const [w0, ...rest] = line.split(/\s+/); const w = w0.toLowerCase();
+    if(w==="bpm") p.bpm = Math.max(40, Math.min(240, Math.round(+rest[0]||110)));
+    else if(w==="swing") p.swing = Math.max(0, Math.min(0.5, +rest[0]||0));
+    else if(w==="sound"){ if(SOUNDS[rest[0]] && SOUNDS[rest[0]].includes(rest[1])) p.sound[rest[0]] = rest[1]; }
+    else if(w==="mute"){ if(KIND[rest[0]]) p.mute[rest[0]] = true; }
+    else if(KIND[w]){
+      let toks = rest; if(KIND[w]==="drum" && toks.length===1) toks = toks[0].split("");
+      p.tracks[w] = Array.from({length:16}, (_, i) => { const t = toks[i];
+        if(!t || ".-_".includes(t)) return null;
+        return KIND[w]==="drum" ? ("xo1*".includes(t.toLowerCase()) ? 1 : null) : parseNote(t); });
+    }
+  }
+  return p;
+}
+function patternText(p){
+  const out = [`# ${p.title}`, `bpm ${p.bpm}`, `swing ${+p.swing.toFixed(2)}`];
+  for(const [n,k] of TRACKS){
+    const row = k==="drum" ? p.tracks[n].map(s => s ? "x" : ".").join("") : p.tracks[n].map(s => s ? noteName(s) : ".").join(" ");
+    out.push(`${n.padEnd(6)} ${row}`);
+  }
+  for(const n of ["bass","lead"]) if(p.sound[n] !== SOUNDS[n][0]) out.push(`sound  ${n} ${p.sound[n]}`);
+  for(const n in p.mute) if(p.mute[n]) out.push(`mute   ${n}`);
+  return out.join("\n") + "\n";
+}
+const clone = p => JSON.parse(JSON.stringify(p));
+
+// ===================================================================== sound
+// Every sound is made from scratch with oscillators, noise and envelopes,
+// using the same recipes as steps/drums.py on the Pi.
+const engine = {
+  ctx:null, out:null, analyser:null, noise:null, active:null, timer:null,
+  step:0, next:0, queue:[],
+  ensure(){
+    if(!this.ctx){
+      const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
+      this.out = ctx.createGain(); this.out.gain.value = 0.7;
+      this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 2048;
+      this.out.connect(comp); comp.connect(this.analyser); this.analyser.connect(ctx.destination);
+      const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = n.getChannelData(0);
+      for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+      this.noise = n;
+    }
+    if(this.ctx.state === "suspended") this.ctx.resume();
+    return this.ctx;
+  },
+  env(t, peak, decay){ const g = this.ctx.createGain(); g.gain.setValueAtTime(peak, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay); g.connect(this.out); return g; },
+  noiseSrc(t, dur){ const s = this.ctx.createBufferSource(); s.buffer = this.noise; s.start(t, Math.random()*0.5); s.stop(t + dur); return s; },
+  filter(type, f, q=0.7){ const b = this.ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; },
+  osc(type, f, t, dur){ const o = this.ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.start(t); o.stop(t + dur); return o; },
+
+  kick(t){   // a sine wave whose pitch drops fast: the "boom"
+    const o = this.osc("sine", 160, t, 0.6); o.frequency.exponentialRampToValueAtTime(48, t + 0.12);
+    o.connect(this.env(t, 1.0, 0.45)); },
+  snare(t){  // a short tone (the drum) + filtered noise (the wires)
+    const o = this.osc("triangle", 185, t, 0.2); o.connect(this.env(t, 0.45, 0.09));
+    const n = this.noiseSrc(t, 0.3), hp = this.filter("highpass", 1200); n.connect(hp); hp.connect(this.env(t, 0.6, 0.18)); },
+  hat(t){    // very high noise, gone in a blink
+    const n = this.noiseSrc(t, 0.1), hp = this.filter("highpass", 7000), bp = this.filter("bandpass", 10000, 0.8);
+    n.connect(hp); hp.connect(bp); bp.connect(this.env(t, 0.5, 0.05)); },
+  clap(t){   // noise in three quick bursts (several hands), then a tail
+    const n = this.noiseSrc(t, 0.4), bp = this.filter("bandpass", 1500, 1.2), g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    for(const s of [0, 0.011, 0.023]){ g.gain.setValueAtTime(0.9, t+s); g.gain.exponentialRampToValueAtTime(0.08, t+s+0.01); }
+    g.gain.setValueAtTime(0.6, t+0.034); g.gain.exponentialRampToValueAtTime(0.0001, t+0.3);
+    n.connect(bp); bp.connect(g); g.connect(this.out); },
+  note(track, midi, t, dur, sound){
+    const f = 440 * Math.pow(2, (midi - 69) / 12), ctx = this.ctx;
+    if(sound === "bass"){     // subtractive: a bright saw, a low-pass filter closing quickly
+      const o = this.osc("sawtooth", f, t, dur + 0.2), lp = this.filter("lowpass", 2400, 6);
+      lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(220, t + 0.18);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.55, t); g.gain.setTargetAtTime(0.0001, t + dur, 0.03);
+      o.connect(lp); lp.connect(g); g.connect(this.out);
+    } else if(sound === "robot"){   // a square wave: only odd harmonics
+      const o = this.osc("square", f, t, dur + 0.1), lp = this.filter("lowpass", 3000);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.setTargetAtTime(0.0001, t + dur, 0.02);
+      o.connect(lp); lp.connect(g); g.connect(this.out);
+    } else if(sound === "bell"){    // FM: one wave wobbling another
+      const car = this.osc("sine", f, t, 1.6), mod = this.osc("sine", f * 3.5, t, 1.6), depth = ctx.createGain();
+      depth.gain.setValueAtTime(f * 3, t); depth.gain.exponentialRampToValueAtTime(1, t + 0.6);
+      mod.connect(depth); depth.connect(car.frequency); car.connect(this.env(t, 0.35, 1.4));
+    } else {                        // pluck: a triangle with a fast decay
+      const o = this.osc("triangle", f, t, 0.8), o2 = this.osc("sine", f*2, t, 0.3);
+      o.connect(this.env(t, 0.45, 0.6)); o2.connect(this.env(t, 0.12, 0.15));
+    }
+  },
+  play(track, value, t, p){
+    t = t ?? this.ctx.currentTime + 0.005;
+    if(KIND[track] === "drum") this[track](t);
+    else this.note(track, value, t, (track === "bass" ? 0.6 : 0.8) * 60 / p.bpm / 4, p.sound[track]);
+  },
+
+  // The clock. The screen's timers wobble by milliseconds, so we never play
+  // a sound "now". Every 25 ms we look 120 ms ahead and book every step that
+  // falls in that window at its exact time on the audio clock. The Pi does the
+  // same job inside the sound card callback, counting samples.
+  stepDur(i, p){ const base = 60 / p.bpm / 4; return i % 2 === 0 ? base * (1 + p.swing) : base * (1 - p.swing); },
+  start(grid){
+    this.ensure(); if(this.active && this.active !== grid) this.active.stopped();
+    this.active = grid; this.step = 0; this.next = this.ctx.currentTime + 0.06; this.queue = [];
+    clearInterval(this.timer); this.timer = setInterval(() => this.tick(), 25); this.tick();
+  },
+  stop(grid){ if(grid && this.active !== grid) return; clearInterval(this.timer); this.active = null; this.queue = []; },
+  tick(){
+    const g = this.active; if(!g) return; const p = g.p;
+    while(this.next < this.ctx.currentTime + 0.12){
+      for(const [n] of TRACKS){ if(!g.cfg.tracks.includes(n)) continue;
+        const v = p.tracks[n][this.step]; if(v && !p.mute[n]) this.play(n, v, this.next, p); }
+      this.queue.push({t: this.next, step: this.step});
+      this.next += this.stepDur(this.step, p);
+      this.step = (this.step + 1) % g.cfg.steps;
+    }
+  },
+  heardStep(){   // the step coming out of the speaker right now
+    if(!this.ctx || !this.active) return null;
+    const now = this.ctx.currentTime - (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    let s = null; while(this.queue.length && this.queue[0].t <= now) s = this.queue.shift();
+    if(s) this.lastHeard = s.step; return s ? s.step : (this.lastHeard ?? null);
+  },
+};
+
+// ===================================================================== the sequencer widget
+class Grid {
+  constructor(host, cfg){
+    this.cfg = Object.assign({tracks:["kick"], steps:16, tempo:true, swing:false, mutes:false, palette:false,
+      sounds:false, presets:false, count:true, beats:true, pattern:null, locked:{}, onChange:()=>{}}, cfg);
+    this.p = this.cfg.pattern ? clone(this.cfg.pattern) : emptyPattern();
+    this.brush = 0; this.playing = false; this.stats = {played:false, tempos:new Set([this.p.bpm]), muteToggles:0, swungWhilePlaying:false};
+    this.host = host; this.build(); this.render();
+  }
+  build(){
+    const c = this.cfg, h = this.host; h.innerHTML = "";
+    const bar = el("div", "toolbar"); h.append(bar);
+    this.playBtn = el("button", "play"); this.playBtn.setAttribute("aria-label","play");
+    this.playBtn.onclick = () => this.toggle(); bar.append(this.playBtn);
+    if(c.tempo){
+      const t = el("label", "ctl"); t.innerHTML = `<span>tempo</span><input type="range" min="60" max="180" step="1"><output></output><small>BPM</small>`;
+      const r = t.querySelector("input"); r.value = this.p.bpm;
+      r.oninput = () => { this.p.bpm = +r.value; this.stats.tempos.add(Math.round(this.p.bpm/5)*5); this.changed(); };
+      this.tempoOut = t.querySelector("output"); bar.append(t); this.tempoInput = r;
+    }
+    if(c.swing){
+      const t = el("label", "ctl"); t.innerHTML = `<span>swing</span><input type="range" min="0" max="0.4" step="0.01"><output></output>`;
+      const r = t.querySelector("input"); r.value = this.p.swing;
+      r.oninput = () => { this.p.swing = +r.value; if(this.playing && this.p.swing >= 0.15) this.stats.swungWhilePlaying = true; this.changed(); };
+      this.swingOut = t.querySelector("output"); bar.append(t); this.swingInput = r;
+    }
+    if(c.beats){ this.beatEl = el("div", "beats");
+      this.beatEl.innerHTML = Array.from({length: c.steps / 4}, (_, i) => `<span>${i + 1}</span>`).join(""); bar.append(this.beatEl); }
+    if(c.presets){
+      const s = el("select"); s.innerHTML = `<option value="">starter beats…</option>` + PRESETS.map((t,i) => `<option value="${i}">${parsePattern(t).title}</option>`).join("") + `<option value="clear">clear everything</option>`;
+      s.onchange = () => { if(s.value === "clear"){ const keep = this.p.sound; this.p = emptyPattern(); this.p.sound = keep; } else if(s.value) this.p = parsePattern(PRESETS[+s.value]);
+        s.value = ""; this.syncControls(); this.changed(); }; bar.append(s);
+    }
+    const wrap = el("div", "gridwrap"); h.append(wrap);
+    const g = this.gridEl = el("div", "grid"); wrap.append(g);
+    g.style.gridTemplateColumns = `max-content repeat(${c.steps}, minmax(0, 54px))`;
+    this.cells = {};
+    if(c.count){ g.append(el("div")); this.countEls = [];
+      for(let i=0;i<c.steps;i++){ const d = el("div", "count" + (i%4===0 ? " big" : "") + (i%4===0 && i ? " gap" : "")); d.textContent = COUNT[i]; g.append(d); this.countEls.push(d); } }
+    for(const n of c.tracks){
+      const [col, shp] = TRACK_STYLE[n];
+      const head = el("button", "head"); head.innerHTML = shapeSVG(shp, col) + `<span>${n}</span>`;
+      if(c.mutes) head.onclick = () => { this.p.mute[n] = !this.p.mute[n]; this.stats.muteToggles++; this.changed(); };
+      else head.onclick = () => this.preview(n);
+      if(c.sounds && KIND[n] === "synth"){ const sb = el("small"); sb.style.cssText = "color:var(--soft);font-weight:500;margin-left:2px;cursor:pointer";
+        sb.onclick = (e) => { e.stopPropagation(); const o = SOUNDS[n]; this.p.sound[n] = o[(o.indexOf(this.p.sound[n]) + 1) % o.length]; this.changed(); this.preview(n); };
+        head.append(sb); head.soundEl = sb; }
+      g.append(head); this.cells[n] = { head, list: [] };
+      for(let i=0;i<c.steps;i++){
+        const b = el("button", "cell" + (i%4===0 ? " beat" : "") + (i%4===0 && i ? " gap" : ""));
+        b.dataset.track = n; b.dataset.step = i; g.append(b); this.cells[n].list.push(b);
+      }
+    }
+    // painting: tap a box, or drag along a row
+    g.addEventListener("pointerdown", e => {
+      const b = e.target.closest(".cell"); if(!b) return; e.preventDefault();
+      engine.ensure(); g.releasePointerCapture?.(e.pointerId);
+      const n = b.dataset.track, i = +b.dataset.step;
+      if(this.cfg.locked[n]) return;
+      const cur = this.p.tracks[n][i];
+      let v; if(KIND[n] === "drum") v = cur ? null : 1; else { const m = BASE[n] + SCALE[this.brush]; v = cur === m ? null : m; }
+      this.paint = {n, v, id:e.pointerId}; this.setCell(n, i, v);
+    });
+    g.addEventListener("pointermove", e => {
+      if(!this.paint || e.pointerId !== this.paint.id) return;
+      const t = document.elementFromPoint(e.clientX, e.clientY); const b = t && t.closest && t.closest(".cell");
+      if(b && b.dataset.track === this.paint.n) this.setCell(this.paint.n, +b.dataset.step, this.paint.v);
+    });
+    const end = () => this.paint = null; g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+    if(c.palette){
+      const pal = el("div", "palette"); pal.innerHTML = "<b>notes</b>"; this.palBtns = [];
+      SCALE.forEach((semi, i) => { const [col, shp, letter] = noteStyle(60 + semi); const b = el("button");
+        b.style.background = col; b.innerHTML = shapeSVG(shp, onColor(col)) + `<em style="color:${onColor(col)}">${letter}${i===5 ? "'" : ""}</em>`;
+        b.onclick = () => { this.brush = i; this.render(); engine.ensure(); engine.play(c.tracks.includes("lead") ? "lead" : "bass", (c.tracks.includes("lead") ? 60 : 36) + semi, null, this.p); };
+        pal.append(b); this.palBtns.push(b); });
+      const hint = el("span"); hint.style.cssText = "color:var(--soft);font-size:15px;margin-left:6px"; hint.textContent = "pick a note, then tap the bass or lead boxes";
+      pal.append(hint); h.append(pal);
+    }
+    this.infoEl = el("div", "info"); h.append(this.infoEl);
+    this.syncControls();
+  }
+  syncControls(){
+    if(this.tempoInput) this.tempoInput.value = this.p.bpm;
+    if(this.swingInput) this.swingInput.value = this.p.swing;
+  }
+  setCell(n, i, v){
+    if(this.p.tracks[n][i] === v) return;
+    this.p.tracks[n][i] = v;
+    if(v && !this.playing){ engine.ensure(); engine.play(n, v, null, this.p); }
+    this.changed();
+  }
+  preview(n){ engine.ensure(); engine.play(n, KIND[n] === "drum" ? 1 : BASE[n] + SCALE[this.brush], null, this.p); }
+  toggle(){ this.playing ? this.stop() : this.start(); }
+  start(){ this.playing = true; this.stats.played = true; engine.start(this); this.changed(); }
+  stop(){ engine.stop(this); this.stopped(); }
+  stopped(){ this.playing = false; this.heard = null; this.render(); }
+  changed(){ this.render(); this.cfg.onChange(this); }
+  render(){
+    const c = this.cfg, p = this.p;
+    this.playBtn.classList.toggle("on", this.playing);
+    this.playBtn.innerHTML = this.playing ? `<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="#fff"/></svg>`
+                                          : `<svg viewBox="0 0 24 24"><polygon points="6,3 21,12 6,21" fill="#fff"/></svg>`;
+    if(this.tempoOut) this.tempoOut.textContent = p.bpm;
+    if(this.swingOut) this.swingOut.textContent = p.swing ? Math.round(p.swing * 100) + "%" : "off";
+    const ph = this.playing ? this.heard : null;
+    for(const n of c.tracks){
+      const {head, list} = this.cells[n];
+      head.classList.toggle("muted", !!p.mute[n]);
+      if(head.soundEl) head.soundEl.textContent = p.sound[n] + " ▸";
+      list.forEach((b, i) => {
+        const v = p.tracks[n][i];
+        b.classList.toggle("ph", ph === i); b.classList.toggle("lit", ph === i && !!v);
+        b.classList.toggle("locked", !!c.locked[n]);
+        if(!v){ b.style.background = ""; b.innerHTML = ""; return; }
+        let col, shp, label = "";
+        if(KIND[n] === "drum") [col, shp] = TRACK_STYLE[n]; else { [col, shp, label] = noteStyle(v); }
+        b.style.background = p.mute[n] ? "#cfc6b5" : col;
+        const ink = p.mute[n] ? "#8b857b" : onColor(col);
+        b.innerHTML = shapeSVG(shp, ink) + (label ? `<em style="color:${ink}">${label}</em>` : "");
+      });
+    }
+    if(this.countEls) this.countEls.forEach((d, i) => d.classList.toggle("now", ph === i));
+    if(this.beatEl) [...this.beatEl.children].forEach((s, i) => { s.classList.toggle("on", ph !== null && Math.floor(ph / 4) === i); s.classList.toggle("first", i === 0); });
+    if(this.palBtns) this.palBtns.forEach((b, i) => b.classList.toggle("sel", i === this.brush));
+    if(this.infoEl){
+      const ms = 60000 / p.bpm / 4;
+      this.infoEl.textContent = ph !== null
+        ? `step ${ph + 1} of ${c.steps} · beat ${Math.floor(ph / 4) + 1} · “${COUNT[ph]}” · a step every ${Math.round(ms)} ms`
+        : (this.playing ? "" : "Press ▶ to start the playhead.");
+    }
+  }
+  frame(){ if(!this.playing) return; const s = engine.heardStep(); if(s !== this.heard){ this.heard = s; this.render(); } }
+}
+function el(tag, cls){ const e = document.createElement(tag); if(cls) e.className = cls; return e; }
+const kickOn = (steps) => { const a = Array(16).fill(null); steps.forEach(i => a[i] = 1); return a; };
+const onSteps = (row) => row.map((v, i) => v ? i : -1).filter(i => i >= 0);
+const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const P = (fn) => { const p = emptyPattern(); fn(p); return p; };
+
+// ===================================================================== lessons
+const LESSONS = [
+{ title:"A loop of boxes", kicker:"lesson 1",
+  text:`<p>A <b>sequencer</b> is a machine that plays a short piece of music over and over. It cuts time into boxes called <b>steps</b>.</p>
+  <p>The <b>playhead</b> walks across the boxes from left to right. When it reaches a lit box, that sound plays. At the end it jumps back to the start. That's the <b>loop</b>.</p>`,
+  grid:{tracks:["kick"], steps:8, tempo:false, count:false, beats:false},
+  goal:"Light at least 3 boxes, then press ▶ and watch the playhead.",
+  hint:"Tap a box to light it. Tap it again to switch it off. You can also drag across.",
+  check:(g) => g.stats.played && onSteps(g.p.tracks.kick).length >= 3 },
+
+{ title:"Tempo: how fast the playhead walks", kicker:"lesson 2",
+  text:`<p>The <b>tempo</b> is how fast the music goes, measured in <b>BPM</b>, beats per minute. At 60 BPM you get one beat each second, like a clock ticking. At 120 BPM you get two beats a second, about the speed of fast walking.</p>
+  <p>Changing the tempo doesn't change <i>which</i> boxes play, only how quickly the playhead reaches them.</p>`,
+  grid:{tracks:["kick","hat"], pattern:P(p => { p.tracks.kick = kickOn([0,4,8,12]); p.tracks.hat = kickOn([2,6,10,14]); p.bpm = 100; })},
+  goal:"While it plays, try a slow tempo (under 80) and a fast one (over 140).",
+  hint:"Most dance music sits around 120–128 BPM, hip hop around 85–95.",
+  check:(g) => g.stats.played && [...g.stats.tempos].some(t => t < 80) && [...g.stats.tempos].some(t => t > 140) },
+
+{ title:"16 steps make one bar", kicker:"lesson 3",
+  text:`<p>Musicians count in <b>beats</b>, usually 4 per <b>bar</b>: <b>1 2 3 4, 1 2 3 4</b>. A step sequencer cuts each beat into 4 steps, so one bar is 16 steps. To count every step, say <b>“1 e & a, 2 e & a, 3 e & a, 4 e & a”</b>.</p>
+  <p>The most famous drum pattern in the world puts the kick on every beat. It's called <b>four on the floor</b>.</p>`,
+  grid:{tracks:["kick"]},
+  goal:"Make four on the floor: a kick on 1, 2, 3 and 4, and nowhere else.",
+  hint:"Light only the boxes under the big numbers. Then press ▶ and count along.",
+  check:(g) => same(onSteps(g.p.tracks.kick), [0,4,8,12]) },
+
+{ title:"The backbeat", kicker:"lesson 4",
+  text:`<p>Clap on <b>2</b> and <b>4</b> while the kick plays 1 2 3 4, and you've found the <b>backbeat</b>: <i>boom, CLAP, boom, CLAP</i>. Almost every pop and rock song does this, usually with a <b>snare drum</b>.</p>
+  <p>Think of the kick as your feet and the snare as your hands.</p>`,
+  grid:{tracks:["kick","snare"], pattern:P(p => { p.tracks.kick = kickOn([0,4,8,12]); }), locked:{kick:true}},
+  goal:"Put the snare on beats 2 and 4.",
+  hint:"Beat 2 is the 5th box and beat 4 is the 13th, under the big 2 and 4.",
+  check:(g) => same(onSteps(g.p.tracks.snare), [4,12]) },
+
+{ title:"Hi-hats keep the time", kicker:"lesson 5",
+  text:`<p>The <b>hi-hat</b> is the small ticking cymbal. It fills the gaps so you can feel time moving. The classic way is on every number and every “&”: <b>1 & 2 & 3 & 4 &</b>. Those are <b>8th notes</b>, two per beat.</p>
+  <p>Hats only on the “&”s (between the beats) give you the bouncy <b>offbeat</b> sound of disco and house. Try both!</p>`,
+  grid:{tracks:["kick","snare","hat"], pattern:P(p => { p.tracks.kick = kickOn([0,4,8,12]); p.tracks.snare = kickOn([4,12]); }), locked:{kick:true, snare:true}},
+  goal:"Put a hi-hat on every other box: 1 & 2 & 3 & 4 &.",
+  hint:"Drag along the hat row, skipping every second box. Starting on the 1st box, that's boxes 1, 3, 5, 7…",
+  check:(g) => same(onSteps(g.p.tracks.hat), [0,2,4,6,8,10,12,14]) },
+
+{ title:"Notes: the bass line", kicker:"lesson 6",
+  text:`<p>Drums have one sound each. A <b>bass</b> can play different <b>notes</b>: low or high, set by how fast its sound wave wiggles.</p>
+  <p>The palette gives you 5 notes, <b>C D E G A</b> plus a high C. This is the <b>pentatonic scale</b>: none of these notes clash with each other, so <i>anything you paint will sound good</i>. Pick a note, then tap boxes on the bass row.</p>`,
+  grid:{tracks:["kick","snare","hat","bass"], palette:true, sounds:true, pattern:P(p => { p.tracks.kick = kickOn([0,4,8,12]); p.tracks.snare = kickOn([4,12]); p.tracks.hat = kickOn([0,2,4,6,8,10,12,14]); p.bpm = 105; })},
+  goal:"Make a bass line with at least 4 notes, using at least 2 different notes.",
+  hint:"Bass often plays on the kick, or just after it. Try C on beat 1 and G on beat 3.",
+  check:(g) => { const v = g.p.tracks.bass.filter(Boolean); return v.length >= 4 && new Set(v).size >= 2; } },
+
+{ title:"A melody on top", kicker:"lesson 7",
+  text:`<p>The <b>lead</b> plays the melody: the part you'd hum. Two tricks make melodies sound finished:</p>
+  <p><b>Question and answer:</b> put a few notes in the first half of the bar, then answer them in the second half. <b>Coming home:</b> ending on C feels like the end of a sentence. Ending on another note feels like a question.</p>`,
+  grid:{tracks:["kick","snare","hat","bass","lead"], palette:true, sounds:true, pattern:parsePattern("bpm 105\nkick x...x...x...x...\nsnare ....x.......x...\nhat x.x.x.x.x.x.x.x.\nbass C2 . . . . . . . G2 . . . A2 . . .\n")},
+  goal:"Write a melody with at least 6 notes, using at least 3 different notes.",
+  hint:"Tap the lead's sound name to switch between pluck, bell and robot.",
+  check:(g) => { const v = g.p.tracks.lead.filter(Boolean); return v.length >= 6 && new Set(v).size >= 3; } },
+
+{ title:"Groove: swing and mute", kicker:"lesson 8",
+  text:`<p>Real drummers aren't perfectly even. <b>Swing</b> makes every second step arrive a little late: <i>long-short, long-short</i>. That turns a stiff beat into a bouncy shuffle. Hip hop, jazz and funk swing a lot.</p>
+  <p><b>Mute</b> switches a whole row off without erasing it. Producers build tension by muting the kick for a bar, then bringing it back. Tap a track's name to mute or unmute it.</p>`,
+  grid:{tracks:["kick","snare","hat","bass","lead"], swing:true, mutes:true, palette:true, pattern:parsePattern(PRESETS[2] || "")},
+  goal:"While it plays, push swing above 15%, then mute and unmute a track.",
+  hint:"Listen to the hi-hats when you move the swing slider. They start to limp, in a good way.",
+  check:(g) => g.stats.swungWhilePlaying && g.stats.muteToggles >= 2 },
+
+{ title:"Under the hood", kicker:"lesson 9", lab:true,
+  text:`<p>There are no recordings here. Every drum is a tiny recipe of <b>oscillators</b> (waves), <b>noise</b> (hiss), <b>filters</b> (which cut highs or lows) and <b>envelopes</b> (how the volume falls away). The Pi app uses the same recipes. Tap each one and watch its wave.</p>`,
+  goal:"Play all four drums in the lab.",
+  hint:"Watch how the kick's wave starts squeezed together and then spreads out: that's its pitch falling.",
+  check:(g, s) => s.tried && s.tried.size >= 4 },
+
+{ title:"Free play, then take it to the Pi", kicker:"graduation", sandbox:true,
+  text:`<p>That's everything: steps, tempo, bars, beats, notes, swing and mutes. Everything below is unlocked. Load a starter beat to study it, or build your own.</p>
+  <p>When you like a beat, <b>copy it as text</b>. Save it as a <code>.txt</code> file in <code>~/Keyboard/steps/patterns/</code> on the Pi, and it shows up under <b>starter beats</b> in the Steps app.</p>`,
+  grid:{tracks:TRACKS.map(t => t[0]), swing:true, mutes:true, palette:true, sounds:true, presets:true, pattern:parsePattern(PRESETS[0] || "")},
+  goal:null },
+];
+
+// ===================================================================== page
+const store = { get(){ try { return JSON.parse(localStorage.getItem("steps-school") || "{}"); } catch(e){ return {}; } },
+  set(v){ try { localStorage.setItem("steps-school", JSON.stringify(v)); } catch(e){} } };
+let progress = store.get(); progress.done = progress.done || {};
+let current = Math.min(progress.at || 0, LESSONS.length - 1), grid = null, labState = {};
+
+function toc(){
+  document.getElementById("toc").innerHTML = LESSONS.map((l, i) =>
+    `<li class="${progress.done[i] ? "done" : ""}"><button class="${i === current ? "on" : ""}" data-i="${i}">
+     <span class="num">${progress.done[i] ? "✓" : i + 1}</span><span class="t">${l.title}</span></button></li>`).join("");
+  document.querySelectorAll("#toc button").forEach(b => b.onclick = () => show(+b.dataset.i));
+}
+
+function show(i){
+  if(grid) grid.stop();
+  current = i; progress.at = i; store.set(progress); labState = {};
+  const L = LESSONS[i], m = document.getElementById("main");
+  m.innerHTML = `<div class="kicker">${L.kicker}</div><h1>${L.title}</h1><div class="lead">${L.text}</div>
+    <div class="card" id="widget"></div>
+    ${L.goal ? `<div class="goal" id="goal"><div class="tick">✓</div><div>${L.goal}<small>${L.hint}</small></div></div>` : ""}
+    <div id="extra"></div>
+    <div class="navbtns"><button class="btn" id="prev">← back</button><button class="btn primary" id="next">next →</button></div>`;
+  document.getElementById("prev").disabled = i === 0;
+  document.getElementById("next").disabled = i === LESSONS.length - 1;
+  document.getElementById("prev").onclick = () => show(i - 1);
+  document.getElementById("next").onclick = () => show(i + 1);
+  const w = document.getElementById("widget");
+  grid = null;
+  if(L.lab) buildLab(w);
+  else grid = new Grid(w, Object.assign({}, L.grid, {onChange: () => check()}));
+  if(L.sandbox) buildExport(document.getElementById("extra"));
+  if(i === 8) buildClockLesson(document.getElementById("extra"));
+  toc(); check(); window.scrollTo({top:0});
+}
+
+function check(){
+  const L = LESSONS[current], box = document.getElementById("goal");
+  if(!L.check || !box) return;
+  const ok = !!L.check(grid, labState);
+  box.classList.toggle("done", ok);
+  if(ok && !progress.done[current]){ progress.done[current] = true; store.set(progress); toc(); }
+}
+
+function buildLab(w){
+  const recipes = {
+    kick:"A sine wave that starts at 160 Hz and slides down to 48 Hz in a tenth of a second. The pitch drop is the “boom”.",
+    snare:"A short tone (the drum skin) plus a burst of noise with the lows filtered out (the metal wires underneath).",
+    hat:"Noise with everything but the very highest sounds filtered away, cut off after 50 ms. Short = closed hat.",
+    clap:"Noise through a band filter, switched on three times, 11 ms apart (three hands that aren't quite together), then a short tail.",
+  };
+  w.innerHTML = `<canvas class="scope" width="1100" height="120"></canvas><div class="lab"></div>`;
+  const lab = w.querySelector(".lab"); labState.tried = new Set();
+  for(const n of ["kick","snare","hat","clap"]){
+    const [col, shp] = TRACK_STYLE[n]; const b = el("button");
+    b.innerHTML = `<b>${shapeSVG(shp, col).replace("<svg", "<svg width=24 height=24")} ${n}</b><span>${recipes[n]}</span>`;
+    b.onclick = () => { engine.ensure(); engine[n](engine.ctx.currentTime + 0.01); labState.tried.add(n); b.classList.add("tried"); check(); };
+    lab.append(b);
+  }
+  scopeCanvas = w.querySelector("canvas");
+}
+
+function buildClockLesson(x){
+  x.innerHTML = `<h2>How the clock stays steady</h2>
+  <div class="lead"><p>A web page's timers (and a Pi's screen loop) wobble by a few milliseconds, and our ears notice wobbly drums. So the sound is never started “right now”. Instead, a few times a second the sequencer <b>looks ahead</b>, finds every step due soon, and books each one at its exact time on the <b>audio clock</b>. The sound card then plays them at precisely the right moment.</p>
+  <p>On the Pi, the clock lives inside the sound card itself. Sound goes out at exactly 48,000 samples a second, so the sequencer counts samples:</p></div>
+  <div class="card calc">tempo <input type="range" min="60" max="180" value="120" id="cb"> <output id="cbo">120</output> BPM →
+  one step = 48000 × 60 ÷ <output id="cb2">120</output> ÷ 4 = <output id="cbs">6000</output> samples = <output id="cbm">125</output> ms</div>
+  <div class="aside">The screen also runs slightly behind the sound, because speakers play each chunk of audio a few milliseconds after it's made. So the playhead lights a step when you <i>hear</i> it, not when it was calculated. Both the Pi app and this page do that.</div>`;
+  const r = x.querySelector("#cb");
+  r.oninput = () => { const b = +r.value; x.querySelector("#cbo").textContent = b; x.querySelector("#cb2").textContent = b;
+    x.querySelector("#cbs").textContent = Math.round(48000 * 60 / b / 4).toLocaleString(); x.querySelector("#cbm").textContent = Math.round(60000 / b / 4); };
+}
+
+function buildExport(x){
+  x.innerHTML = `<h2>Copy it to the Pi</h2><div class="lead"><p>This text <i>is</i> your beat: one row per track, <code>x</code> for a hit, a note name for a note, <code>.</code> for silence. You can edit it here and press <b>load text</b>.</p></div>
+  <textarea id="txt" spellcheck="false"></textarea>
+  <div class="navbtns"><button class="btn primary" id="copy">copy as text</button><button class="btn" id="load">load text</button><button class="btn" id="dl">download .txt</button></div>`;
+  const ta = x.querySelector("#txt"); const sync = () => ta.value = patternText(grid.p);
+  sync(); const prev = grid.cfg.onChange; grid.cfg.onChange = (g) => { prev(g); if(document.activeElement !== ta) sync(); };
+  x.querySelector("#copy").onclick = async (e) => { sync(); try { await navigator.clipboard.writeText(ta.value); e.target.textContent = "copied ✓"; } catch(_) { ta.select(); e.target.textContent = "press ⌘C / Ctrl+C"; } };
+  x.querySelector("#load").onclick = () => { grid.p = parsePattern(ta.value); grid.syncControls(); grid.changed(); };
+  x.querySelector("#dl").onclick = () => { const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([patternText(grid.p)], {type:"text/plain"}));
+    a.download = (grid.p.title || "my-beat").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".txt"; a.click(); };
+}
+
+// animation: playhead + lab oscilloscope
+let scopeCanvas = null; const scopeData = new Float32Array(2048);
+function loop(){
+  if(grid) grid.frame();
+  if(scopeCanvas && document.body.contains(scopeCanvas) && engine.analyser){
+    const c = scopeCanvas, g = c.getContext("2d"); engine.analyser.getFloatTimeDomainData(scopeData);
+    g.clearRect(0, 0, c.width, c.height); g.strokeStyle = "#e9e1d2"; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, c.height/2); g.lineTo(c.width, c.height/2); g.stroke();
+    g.strokeStyle = "#161616"; g.lineWidth = 3; g.beginPath();
+    for(let i = 0; i < scopeData.length; i++){ const x = i / scopeData.length * c.width, y = c.height/2 - scopeData[i] * c.height * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  requestAnimationFrame(loop);
+}
+show(current); loop();
+</script>
+</body>
+</html>

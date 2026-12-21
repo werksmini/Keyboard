@@ -1,0 +1,9 @@
+# Four on the floor
+bpm 120
+swing 0
+kick   x...x...x...x...
+snare  ................
+hat    ..x...x...x...x.
+clap   ....x.......x...
+bass   . . C2 . . . C2 . . . A2 . . . G2 .
+lead   . . . . . . . . . . . . . . . .
