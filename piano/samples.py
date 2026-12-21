@@ -491,6 +491,8 @@ class SampleVoice:
             self.release_level = min(1.0, t / self.inst.attack)
 
     def render(self, frames: int) -> np.ndarray:
+        if frames <= 0:
+            return np.zeros(0, np.float32)
         idx = self.pos + np.arange(frames) * self.step
         self.pos += frames * self.step
         data = self.data

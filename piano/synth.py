@@ -244,6 +244,8 @@ class Voice:
 
     # --- audio --------------------------------------------------------------
     def render(self, frames: int) -> np.ndarray:
+        if frames <= 0:
+            return np.zeros(0, np.float32)
         inst, sr = self.inst, self.sr
         idx = np.arange(frames)
         t = (self.n + idx) / sr

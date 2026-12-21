@@ -96,3 +96,26 @@ def test_notes_and_mute():
     _, audio = run(seq, 40)
     assert np.isfinite(audio).all() and np.abs(audio).max() > 0.05
     assert all(v[3] != 5 for v in seq.voices)    # the muted lead never started
+
+
+@pytest.mark.parametrize("block", [64, 256, 512, 1000, 1024])
+def test_no_crash_at_any_tempo_or_sound(block):
+    """Notes ending exactly on a block boundary used to crash the audio callback."""
+    base = Pattern.from_text(PATTERNS[-1].read_text())          # robot melody: lots of notes
+    for bpm in range(60, 181, 11):
+        for sound in ("pluck", "bell", "flute", "piano", "robot"):
+            p = base.copy()
+            p.bpm, p.swing = bpm, (bpm % 4) * 0.1
+            p.track("lead").sound = sound
+            seq = Sequencer()
+            seq.set_pattern(p.to_dict())
+            seq.play()
+            for _ in range(int(SR * 60 / bpm * 4 / block) + 4):      # one bar
+                out, _ = seq.render(block)
+                assert np.isfinite(out).all()
+
+
+def test_voice_zero_frames():
+    from piano.synth import INSTRUMENTS, Voice
+    for inst in INSTRUMENTS.values():
+        assert len(Voice(inst, 60).render(0)) == 0

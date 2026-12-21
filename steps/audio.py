@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import threading
 import time
+import traceback
 
 import numpy as np
 
@@ -134,7 +135,9 @@ class Sequencer:
             v, off, gate, _ = entry
             n = frames - off
             if gate is not None and gate < n:        # the note ends inside this block
-                sig = np.concatenate([v.render(gate), (v.release(), v.render(n - gate))[1]])
+                held = v.render(gate) if gate > 0 else np.zeros(0, np.float32)
+                v.release()
+                sig = np.concatenate([held, v.render(n - gate)])
                 entry[2] = None
             else:
                 sig = v.render(n)
@@ -162,20 +165,36 @@ def _audio_process(conn, shared_buf, blocksize, device, latency):
     seq = Sequencer()
     lock = threading.Lock()
 
+    out_latency = [0.05]                      # replaced by the stream's real latency below
+
     def callback(outdata, frames, time_info, status):
         t0 = time.perf_counter()
         if status.output_underflow:
             shared[1] += 1
-        with lock:
-            out, played = seq.render(frames)
+        try:
+            with lock:
+                out, played = seq.render(frames)
+        except Exception:
+            # Never let one bad block kill the stream (that freezes everything):
+            # play silence for this block, log what happened, carry on.
+            traceback.print_exc()
+            shared[5] += 1
+            out, played = np.zeros(frames, np.float32), []
+            with lock:
+                seq.voices.clear()
+                seq.choke.clear()
         outdata[:, 0] = out
         outdata[:, 1] = out
-        # When will this block actually come out of the speaker?
+        # When will this block actually come out of the speaker? Some audio
+        # systems report these times as 0 or in another clock, so only trust
+        # an answer that looks sensible; otherwise use the stream's latency.
         try:
             ahead = time_info.outputBufferDacTime - time_info.currentTime
         except AttributeError:
-            ahead = 0.0
-        heard = t0 + max(0.0, ahead)
+            ahead = -1
+        if not (0.0 <= ahead <= 0.5) or time_info.currentTime <= 0:
+            ahead = out_latency[0]
+        heard = t0 + ahead
         for off, step in played:
             _stamp(shared, heard + off / SR, step)
         shared[0] += 1
@@ -186,6 +205,7 @@ def _audio_process(conn, shared_buf, blocksize, device, latency):
         stream = sd.OutputStream(samplerate=SR, channels=2, dtype="float32", blocksize=blocksize,
                                  latency=latency, callback=callback, device=device)
         stream.start()
+        out_latency[0] = float(stream.latency)
         name = sd.query_devices(stream.device)["name"]
     except Exception as e:
         conn.send(("error", f"{type(e).__name__}: {e}"))
@@ -237,11 +257,18 @@ class _Base:
         """(step, seconds since it started) for the step coming out of the speaker now."""
         now = time.perf_counter() if now is None else now
         ring = self.shared[8:8 + 2 * Sequencer.RING].reshape(-1, 2)
-        past = ring[(ring[:, 0] > 0) & (ring[:, 0] <= now)]
+        stamped = ring[ring[:, 0] > 0]
+        if len(stamped) and stamped[:, 0].min() > now + 1.0:
+            now = stamped[:, 0].max()        # clock mismatch: show the newest step
+        past = stamped[stamped[:, 0] <= now]
         if not len(past):
             return None, 0.0
         i = int(np.argmax(past[:, 0]))
         return int(past[i, 1]), now - float(past[i, 0])
+
+    @property
+    def errors(self):
+        return int(self.shared[5])
 
     @property
     def xruns(self):
